@@ -16,7 +16,7 @@ Motion belongs to the forward step: `[data-reveal] .block { animation }` sets on
 
 ## Authored motion
 
-Shared components keep their own curves. These rules are for motion a deck adds in its own CSS to decor and drawn parts: a line, a path, a shape, a diagram mark.
+Shared components keep their own curves. These rules are for motion a deck adds in its own CSS to parts it draws on a step: a line, a path, a shape, a diagram mark. They do not allow decorative loops, see [identity](../identity.md).
 
 - Pick the curve by the job. A move from one place to another: `cubic-bezier(.45, 0, .1, 1)`, a clear start and a soft landing. A line or shape drawn from nothing: `cubic-bezier(.25, .8, .25, 1)` over 0.8 to 1 s. One curve for everything flattens the hierarchy.
 - Drawn parts of one step follow reading order, 40 to 80 ms apart; marks across a grid 80 to 120 ms apart.
