@@ -174,9 +174,13 @@ STATIC_CASES: list[tuple[str, str, str, str]] = [
 ]
 
 
-def build(root: Path, name: str, slides: str, css: str = "", js: str = "") -> Path:
+def build(root: Path, name: str, slides: str, css: str = "", js: str = "", delivery: str = "local") -> Path:
     project = root / name.replace(" ", "-")
-    scaffold(project, "slides", "deck", "State check")
+    if delivery == "local":
+        scaffold(project, "slides", "deck", "State check")
+    else:
+        subprocess.run([sys.executable, str(ROOT / "scripts/scaffold.py"), str(project), "--surface", "slides",
+                        "--template", "deck", "--title", "State check", "--delivery", delivery], check=True, capture_output=True)
     for item in MEDIA.iterdir():
         shutil.copy2(item, project / item.name)
     index = project / "index.html"
@@ -282,6 +286,29 @@ def check_interface_colors(root: Path) -> None:
         print(f"✓ {name}")
 
 
+def check_cdn_pinning(root: Path) -> None:
+    """A web deck that loads a CDN script without a version fails at runtime too.
+
+    The script tag is added from local.js, so the static check never sees it.
+    --offline fails each request in the browser, so nothing goes out.
+    """
+    for name, url, expected in (
+        ("unpinned cdn script", "https://unpkg.com/lodash/lodash.min.js", "unpinned CDN request"),
+        ("pinned cdn script", "https://unpkg.com/lodash@4.17.21/lodash.min.js", None),
+    ):
+        script = f"const tag = document.createElement('script'); tag.src = {json.dumps(url)}; document.head.append(tag);"
+        index = build(root, name, LIST, js=script, delivery="web")
+        result = subprocess.run([node(), str(PROBE), str(index), "--passes", "", "--offline"], cwd=ROOT, text=True, capture_output=True, timeout=600)
+        assert result.returncode in (0, 1), f"{name}: the probe crashed: {result.stderr}{result.stdout[-600:]}"
+        report = json.loads(result.stdout)
+        network = [item["message"] for item in report["errors"] if item["kind"] == "network"]
+        if expected:
+            assert any(expected in message and url in message for message in network), f"{name}: expected \"{expected}\", got: {network or 'no network errors'}"
+        else:
+            assert not report["errors"], f"{name}: the pinned script failed: {report['errors']}"
+        print(f"✓ {name}")
+
+
 def main() -> None:
     if not QR:
         print("! qrencode not found: checking the good deck without a QR")
@@ -292,6 +319,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="craft-probe-") as directory:
         root = Path(directory)
         check_interface_colors(root)
+        check_cdn_pinning(root)
         for name, slides, css, expected in STATIC_CASES:
             index = build(root, name, slides, css)
             result = subprocess.run([sys.executable, str(CHECK_PROJECT), str(index.parent), "--static-only"], cwd=ROOT, text=True, capture_output=True)

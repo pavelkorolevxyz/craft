@@ -34,13 +34,13 @@ Shared limits on color, fonts and motion are in [identity](../identity.md). Loca
 | `.slide-title`, `.content-block` | Slide title, a local heading with an explanation |
 | `.stack`, `.cluster`, `.columns` | Vertical group, row, columns |
 | `.content-aside` | A `.9fr / 1.1fr` split, more room on the right |
-| `.content-aside--separated` | A wider gap when the main material already has labels on the right |
+| `.content-aside--separated` | A wider gap when the main material has labels on the right |
 | `.place-center`, `.place-fill`, `.bleed-x` | Centering, filling, bleeding to the edges |
 | `.frame`, `.media-contain`, `.media-cover` | Media area, fit inside, fill with cropping |
 | `.placeholder` | Only a temporary stand-in inside `.frame`, `.photo` or `.shot` |
-| `.qr`, `.qr-link` | A QR code, and a code paired with its URL |
+| `.qr`, `.qr-link`, `.handle` | A QR code, a code with its URL, a contact line |
 
-Reuse the roles. Do not invent a new font size and caption style for each layout. A local class changes the geometry of one composition. Its CSS lives next to the deck, not in the shared theme. Inline styles may carry data properties like `style="--value:68%"`, but not layout.
+Reuse the roles instead of a new font size and caption style per layout. A local class changes the geometry of one composition. Its CSS lives next to the deck, not in the shared theme. Inline styles may carry data properties like `style="--value:68%"`, but not layout.
 
 ## Content
 

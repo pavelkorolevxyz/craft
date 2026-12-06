@@ -36,6 +36,28 @@ def read_all(paths: list[Path]) -> set[str]:
     return {token for path in paths if path.is_file() for token in TOKEN.findall(path.read_text(encoding="utf-8", errors="ignore"))}
 
 
+# In the docs a word in the prose is not a class. A plain word such as
+# "cluster" or "handle" counts only where it is written as a class: .name in a
+# selector, a token of class="...", or a whole `name` in backticks.
+DOTTED = re.compile(r"\.(-?[_a-zA-Z][\w-]*)(?![\w-])")
+CLASS_ATTRIBUTE = re.compile(r"""\bclass=(?:"([^"]*)"|'([^']*)')""")
+CODE_SPAN = re.compile(r"`([^`\n]+)`")
+
+
+def read_classes(paths: list[Path]) -> set[str]:
+    """Names the docs write as classes."""
+    names: set[str] = set()
+    for path in paths:
+        if not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        names.update(DOTTED.findall(text))
+        for double, single in CLASS_ATTRIBUTE.findall(text):
+            names.update((double or single).split())
+        names.update(span.strip() for span in CODE_SPAN.findall(text) if TOKEN.fullmatch(span.strip()))
+    return names
+
+
 def audit() -> dict[str, object]:
     css_paths = [
         ASSETS / "shared/tokens.css",
@@ -53,7 +75,7 @@ def audit() -> dict[str, object]:
 
     definitions = class_definitions(css_paths)
     public_text = read_all([*public_html, *public_js])
-    reference_text = read_all(references)
+    reference_text = read_classes(references)
     catalog_text = read_all(catalogs)
     dynamic = set(MANIFEST.get("dynamicCssClasses", []))
     catalog_classes = {name for surface in MANIFEST["surfaces"].values() for name in surface.get("catalogCssClasses", [])}
