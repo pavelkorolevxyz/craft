@@ -8,6 +8,7 @@ import json
 import shutil
 import zipfile
 from pathlib import Path
+from typing import Callable
 
 from lib import MANIFEST, ROOT, sha256
 
@@ -19,6 +20,12 @@ BUILD_MARKER = ".craft-build"
 SOURCES = ("assets", "catalog", "references", "scripts", "site", "tests", ".git", ".github", ".claude")
 # Names an older build.py left without a marker.
 BUILD_OUTPUTS = {"craft-interface.zip", "craft-slides.zip", "craft-complete.zip", "manifest.json", "SHA256SUMS"}
+# Archives are compared by SHA-256 across systems, so text files go in with LF
+# line ends even from a checkout that has CRLF. The suffix decides what is text.
+TEXT_SUFFIXES = {
+    ".css", ".html", ".js", ".mjs", ".json", ".md", ".py", ".svg", ".txt", ".vtt", ".xml", ".yml", ".yaml",
+}
+TEXT_NAMES = {"LICENSE"}
 FORBIDDEN_RELEASE_PARTS = {"tests", "docs", "examples", "output", "artifacts"}
 RUNTIME_SCRIPTS = (
     "scripts/lib.py",
@@ -79,18 +86,51 @@ def check_output(target: Path) -> None:
             raise SystemExit(f"refusing to write into {target}: it is inside the source {path}")
 
 
-def replace_output(target: Path, marker: str, known: set[str] = frozenset()) -> None:
+def is_build_manifest(path: Path) -> bool:
+    """True when path is a manifest.json with the fields build.py writes."""
+    try:
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(manifest, dict) or manifest.get("name") != MANIFEST["name"]:
+        return False
+    packages = manifest.get("packages")
+    if not isinstance(manifest.get("version"), str) or not isinstance(packages, dict) or not packages:
+        return False
+    for name, package in packages.items():
+        if not isinstance(package, dict) or package.get("file") != f"{name}.zip":
+            return False
+        if not {"bytes", "sha256", "entries"} <= package.keys():
+            return False
+    return True
+
+
+def is_legacy_build(target: Path, names: set[str]) -> bool:
+    """True when target looks like the output of a build.py from before the marker.
+
+    It holds only archive names as files, and its manifest.json is a Craft
+    build manifest. A stray manifest.json of some other tool does not count.
+    """
+    return (
+        "manifest.json" in names
+        and names <= BUILD_OUTPUTS
+        and all((target / name).is_file() for name in names)
+        and is_build_manifest(target / "manifest.json")
+    )
+
+
+def replace_output(target: Path, marker: str, legacy: Callable[[Path, set[str]], bool] | None = None) -> None:
     """Empties target for a fresh build, and only when an earlier run of the tool made it.
 
-    A non-empty folder must hold the marker file, or only the names in known
-    that an older version of the tool wrote without a marker.
+    A non-empty folder must hold the marker file, or pass the legacy check
+    for what an older version of the tool wrote without a marker.
     """
     check_output(target)
     if target.exists():
         if not target.is_dir():
             raise SystemExit(f"output is not a folder: {target}")
         names = {path.name for path in target.iterdir()}
-        if names and marker not in names and not (names <= known and all((target / name).is_file() for name in names)):
+        if names and marker not in names and not (legacy and legacy(target, names)):
             raise SystemExit(f"refusing to replace {target}: it is not empty and has no {marker} file from an earlier build. Remove it by hand or pick another folder")
         shutil.rmtree(target)
     target.mkdir(parents=True)
@@ -107,7 +147,15 @@ def write_archive(target: Path, package: str, files: list[Path]) -> None:
             # byte for byte the same on every operating system.
             info.create_system = 3
             info.external_attr = (0o755 if source.suffix == ".py" else 0o644) << 16
-            archive.writestr(info, source.read_bytes())
+            archive.writestr(info, archive_bytes(source))
+
+
+def archive_bytes(source: Path) -> bytes:
+    """The bytes of source as they go into an archive, with LF line ends in text files."""
+    data = source.read_bytes()
+    if source.suffix.lower() in TEXT_SUFFIXES or source.name in TEXT_NAMES:
+        data = data.replace(b"\r\n", b"\n")
+    return data
 
 
 def main() -> None:
@@ -117,9 +165,11 @@ def main() -> None:
     args = parser.parse_args()
     output = args.output.expanduser().resolve()
     if args.clean:
-        replace_output(output, BUILD_MARKER, BUILD_OUTPUTS)
+        replace_output(output, BUILD_MARKER, is_legacy_build)
     else:
         check_output(output)
+        if output.exists() and not output.is_dir():
+            raise SystemExit(f"output is not a folder: {output}")
         fresh = not output.exists() or not any(output.iterdir())
         output.mkdir(parents=True, exist_ok=True)
         if fresh:

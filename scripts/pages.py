@@ -19,7 +19,9 @@ IMAGES = ("interface-catalog-dark.png", "slides-catalog-grid.png", "interface-sh
 PREVIEW_WIDTH = 720
 # pages.py writes this file into the site, so the next run knows it may replace the folder.
 PAGES_MARKER = ".craft-pages"
-PAGES_OUTPUTS = {"assets", "catalog", "images", "index.html", ".nojekyll"}
+# What an older pages.py wrote without the marker: folders and files.
+PAGES_FOLDERS = {"assets", "catalog", "images"}
+PAGES_FILES = {"index.html", ".nojekyll"}
 
 
 def preview(source: Path, target: Path) -> None:
@@ -30,8 +32,17 @@ def preview(source: Path, target: Path) -> None:
     subprocess.run([tool, str(source), "-resize", f"{PREVIEW_WIDTH}x", "-quality", "80", str(target)], check=True)
 
 
+def is_legacy_site(target: Path, names: set[str]) -> bool:
+    """True when target holds only what an older pages.py wrote, with its home page and .nojekyll."""
+    return (
+        PAGES_FILES <= names <= PAGES_FOLDERS | PAGES_FILES
+        and all((target / name).is_file() for name in names & PAGES_FILES)
+        and all((target / name).is_dir() for name in names & PAGES_FOLDERS)
+    )
+
+
 def build(target: Path, repository: str) -> None:
-    replace_output(target, PAGES_MARKER)
+    replace_output(target, PAGES_MARKER, is_legacy_site)
     for name in ("assets", "catalog"):
         shutil.copytree(ROOT / name, target / name)
     (target / "images").mkdir()
@@ -69,7 +80,7 @@ def main() -> None:
     args = parser.parse_args()
     if not args.repository:
         parser.error("pass --repository owner/name")
-    build(args.out.resolve(), f"https://github.com/{args.repository}")
+    build(args.out.expanduser().resolve(), f"https://github.com/{args.repository}")
     print(f"Done: site built in {args.out}")
 
 

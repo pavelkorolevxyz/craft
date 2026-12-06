@@ -180,6 +180,15 @@ def is_release_stage(folder: Path) -> bool:
     return isinstance(manifest, dict) and {"craft", "files", "source"} <= manifest.keys()
 
 
+NAME_FORBIDDEN = set('/\\:\0')
+
+
+def check_name(name: str) -> None:
+    """Stops unless name is one plain folder name, so the release stays inside --out."""
+    if name in {"", ".", ".."} or NAME_FORBIDDEN & set(name) or name != name.strip():
+        raise SystemExit(f"--name must be a single folder name, without separators and not . or .., got {name!r}")
+
+
 def human(size: int) -> str:
     return f"{size / 1024 / 1024:.1f} MB" if size >= 1024 * 1024 else f"{size / 1024:.0f} KB"
 
@@ -223,11 +232,17 @@ def build(args: argparse.Namespace) -> Path:
     hashes = {path: digest(path) for path in files}
 
     name = args.name or root.name
+    check_name(name)
     out = args.out.expanduser().resolve()
-    stage = out / name
+    # Resolved, so a symlink at out/name cannot point the stage somewhere else.
+    stage = (out / name).resolve()
+    if stage.parent != out:
+        raise SystemExit(f"--name {name!r} leads outside --out {out}. Pick another name")
     if stage == root or stage in root.parents:
         raise SystemExit(f"--out {out} would put the release over the project itself. Pick another folder")
     if stage.exists():
+        if not stage.is_dir():
+            raise SystemExit(f"refusing to replace {stage}: it is a file, not an earlier release folder")
         if any(stage.iterdir()) and not is_release_stage(stage):
             raise SystemExit(f"refusing to replace {stage}: it is not empty and is not an earlier release of this tool. Remove it by hand or pick another --out")
         shutil.rmtree(stage)

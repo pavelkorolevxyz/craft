@@ -100,11 +100,33 @@ def check_bundle(bundler: Path, project: Path, root: Path) -> None:
     assert run_bundle(bundler, project).returncode == 0
     assert (project / "index.single.html").read_text(encoding="utf-8").count("@font-face") == 4, "Cyrillic fonts were dropped from a page with Cyrillic text"
 
+    # Cyrillic written as character references, in text and in an attribute, still keeps the Cyrillic faces.
+    for cyrillic in ("<p>&#1046;</p>", "<p>&#x416;</p>", '<p title="&#x416;">x</p>'):
+        index.write_text(original.replace("</main>", cyrillic + "</main>"), encoding="utf-8")
+        result = run_bundle(bundler, project)
+        assert result.returncode == 0, result.stderr
+        assert (project / "index.single.html").read_text(encoding="utf-8").count("@font-face") == 4, f"Cyrillic fonts dropped for {cyrillic}"
+
+    # A data: URL in srcset keeps its comma, a slot-like comment in the text
+    # does not crash, and inline <style> loses comments like a linked sheet.
+    pixel = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAHnOcQAAAAABJRU5ErkJggg=="
+    index.write_text(original.replace("</main>", (
+        f'<img src="{pixel}" srcset="{pixel} 1x, {pixel} 2x" alt="">'
+        "<p>/*craft-font-face:0*/</p>"
+        "<style>/* url(missing.png) */ .y { background: url( 'data:image/svg+xml,<svg/*k*/>') }</style>"
+    ) + "</main>"), encoding="utf-8")
+    result = run_bundle(bundler, project)
+    assert result.returncode == 0, result.stderr
+    text = (project / "index.single.html").read_text(encoding="utf-8")
+    assert "<p>/*craft-font-face:0*/</p>" in text, "text that looks like a font slot changed"
+    assert "missing.png" not in text and "<svg/*k*/>" in text, "inline <style> comments were not stripped safely"
+
     # Broken input fails with a message, also under python -O where asserts vanish.
     for broken, message in (
         ("<img src='missing.png' alt=''>", "asset not found: missing.png"),
         ('<img src="media/LOGO.PNG" srcset="media/LOGO.PNG 2x" alt="">', 'srcset="media/LOGO.PNG 2x"'),
         ('<video src="media/clip.webm"></video>', 'src="media/clip.webm"'),
+        ('<style>@import "x.css";</style>', "@import is not supported"),
     ):
         index.write_text(original.replace("</main>", broken + "</main>"), encoding="utf-8")
         for flags in ((), ("-O",)):
@@ -180,7 +202,116 @@ def check_output_guards(root: Path) -> None:
         assert any(link.startswith("catalog/") for link in links), "the home page has no sample links"
         missing = [link for link in links if not (site / link).is_file()]
         assert not missing, f"broken links on the built home page: {missing}"
+    # A folder with only a manifest.json of another tool is not old build output.
+    private = root / "private"
+    private.mkdir()
+    (private / "manifest.json").write_text('{"private":true}', encoding="utf-8")
+    result = subprocess.run([sys.executable, build, "--clean", "--output", private], cwd=root, text=True, capture_output=True)
+    assert result.returncode != 0 and "refusing to replace" in result.stderr, result.stdout + result.stderr
+    assert (private / "manifest.json").is_file(), "a foreign manifest.json folder was removed"
+    # Output of an older build.py, made before the marker, is still replaced.
+    legacy = root / "legacy-dist"
+    shutil.copytree(own, legacy)
+    (legacy / ".craft-build").unlink()
+    execute(root, sys.executable, build, "--clean", "--output", legacy)
+    assert (legacy / ".craft-build").is_file()
+    # A file in place of the output folder stops with a message, not a traceback.
+    blocker = root / "dist-file"
+    blocker.write_text("x", encoding="utf-8")
+    for flags in ((), ("--clean",)):
+        result = subprocess.run([sys.executable, build, *flags, "--output", blocker], cwd=root, text=True, capture_output=True)
+        assert result.returncode != 0 and "not a folder" in result.stderr and "Traceback" not in result.stderr, result.stderr
+
+    # pages.py expands ~ in --out instead of writing to ./~.
+    home = root / "home"
+    (home / "site").mkdir(parents=True)
+    (home / "site/keep.txt").write_text("mine", encoding="utf-8")
+    result = subprocess.run([sys.executable, pages, "--out", "~/site", "--repository", "o/n"], cwd=root, text=True,
+                            capture_output=True, env={**os.environ, "HOME": str(home)})
+    assert result.returncode != 0 and str(home / "site") in result.stderr, result.stdout + result.stderr
+    assert not (root / "~").exists(), "pages.py wrote into a folder named ~"
+    # A site an older pages.py wrote, with its folders, counts as its own.
+    sys.path.insert(0, str(pages.parent))
+    from pages import is_legacy_site
+    old_site = root / "old-site"
+    for folder in ("assets", "catalog", "images"):
+        (old_site / folder).mkdir(parents=True)
+    (old_site / "index.html").write_text("<!doctype html>", encoding="utf-8")
+    (old_site / ".nojekyll").write_text("", encoding="utf-8")
+    names = {path.name for path in old_site.iterdir()}
+    assert is_legacy_site(old_site, names), "an old site with folders was not recognized"
+    assert not is_legacy_site(old_site, names | {"keep.txt"}), "a site with extra files was taken as old output"
     print("✓ build.py and pages.py keep the checkout and foreign folders")
+
+
+def check_release_guards(release: Path, root: Path) -> None:
+    """release.py keeps --name inside --out and never replaces the project it packs."""
+    talk = root / "talk"
+    talk.mkdir()
+    (talk / "index.html").write_text("<!doctype html><html lang=\"en\"><title>Talk</title><body><p>Talk</p></body></html>", encoding="utf-8")
+    # The project is an unpacked release, so it has the manifest release.py writes.
+    (talk / "manifest.json").write_text('{"craft": "1", "files": {}, "source": {}}', encoding="utf-8")
+
+    def release_run(*arguments: str | Path, cwd: Path = root) -> subprocess.CompletedProcess[str]:
+        return subprocess.run([sys.executable, release, *map(str, arguments), "--skip-check"], cwd=cwd, text=True, capture_output=True)
+
+    for arguments, cwd in (
+        ((".", "--out", "sub", "--name", "../talk"), talk),
+        ((talk, "--out", root / "out", "--name", "../escaped"), root),
+        ((talk, "--out", root / "out", "--name", "."), root),
+        ((talk, "--out", root / "out", "--name", "a/b"), root),
+    ):
+        result = release_run(*arguments, cwd=cwd)
+        assert result.returncode != 0 and "--name" in result.stderr and "Traceback" not in result.stderr, result.stdout + result.stderr
+        assert (talk / "index.html").is_file(), f"release.py {arguments} removed the project"
+    assert not (root / "escaped").exists() and not (root / "escaped.zip").exists(), "--name wrote outside --out"
+
+    (root / "out").mkdir(exist_ok=True)
+    (root / "out/file-stage").write_text("x", encoding="utf-8")
+    result = release_run(talk, "--out", root / "out", "--name", "file-stage")
+    assert result.returncode != 0 and "is a file" in result.stderr and "Traceback" not in result.stderr, result.stderr
+
+    archive = root / "out/talk-ok.zip"
+    for _ in range(2):
+        result = release_run(talk, "--out", root / "out", "--name", "talk-ok")
+        assert result.returncode == 0, result.stdout + result.stderr
+    with zipfile.ZipFile(archive) as package:
+        assert all(name.startswith("talk-ok/") for name in package.namelist()), package.namelist()
+    print("✓ release.py keeps the release inside --out and the project intact")
+
+
+# Files of a build with CRLF in text files, as a Windows checkout with
+# core.autocrlf=true has them.
+CRLF_SOURCES = ("LICENSE", "SKILL.md", "assets", "catalog", "references", "scripts")
+
+
+def check_line_endings(root: Path) -> None:
+    """The archives are the same when the checkout has CRLF line ends."""
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from build import TEXT_NAMES, TEXT_SUFFIXES
+
+    copy = root / "crlf"
+    copy.mkdir()
+    converted = 0
+    for name in CRLF_SOURCES:
+        source = ROOT / name
+        if source.is_dir():
+            shutil.copytree(source, copy / name, ignore=shutil.ignore_patterns("__pycache__", "__probe-*", "__ready-*"))
+        else:
+            shutil.copy2(source, copy / name)
+    for path in copy.rglob("*"):
+        if path.is_file() and (path.suffix.lower() in TEXT_SUFFIXES or path.name in TEXT_NAMES):
+            data = path.read_bytes()
+            if b"\n" in data:
+                path.write_bytes(data.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+                converted += 1
+    assert converted > 100, f"only {converted} text files got CRLF"
+    execute(root, sys.executable, ROOT / "scripts/build.py", "--output", root / "lf-dist")
+    execute(root, sys.executable, copy / "scripts/build.py", "--output", root / "crlf-dist")
+    lf = (root / "lf-dist/SHA256SUMS").read_text(encoding="utf-8")
+    crlf = (root / "crlf-dist/SHA256SUMS").read_text(encoding="utf-8")
+    assert lf == crlf, f"archives differ with CRLF line ends:\n{lf}\n{crlf}"
+    print("✓ archives do not depend on the line ends of the checkout")
 
 
 def main() -> None:
@@ -268,6 +399,8 @@ def main() -> None:
         check_bundle(scripts / "bundle.py", interface, temporary)
         print("✓ bundle.py from the archive packs a page into one file")
         check_output_guards(temporary)
+        check_release_guards(scripts / "release.py", temporary)
+        check_line_endings(temporary)
 
         slides = temporary / "slides-project"
         execute(root, sys.executable, scripts / "scaffold.py", slides, "--surface", "slides", "--title", "Release check")

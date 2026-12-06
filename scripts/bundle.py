@@ -17,7 +17,8 @@ from __future__ import annotations
 import argparse
 import base64
 import re
-from html import escape
+import secrets
+from html import escape, unescape
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -48,7 +49,6 @@ REMOTE_SCHEMES = {"http", "https", "data", "blob", "about"}
 CSS_URL = re.compile(r"""url\(\s*(?:"([^"]*)"|'([^']*)'|([^"'()\s]*))\s*\)""", re.I)
 FONT_FACE = re.compile(r"@font-face\s*\{[^{}]*\}", re.I)
 UNICODE_RANGE = re.compile(r"unicode-range\s*:\s*([^;}]+)", re.I)
-FONT_SLOT = re.compile(r"/\*craft-font-face:(\d+)\*/")
 SCRIPT_END = re.compile(r"</(script)", re.I)
 # A module that imports a local file cannot run from a data: URL or inline.
 LOCAL_IMPORT = re.compile(r"""(?:\bfrom\s*|\bimport\s*\(?\s*)["'](?:\.{0,2}/)""")
@@ -100,7 +100,7 @@ def strip_css_comments(text: str) -> str:
         elif text.startswith("/*", index) and not text.startswith("/*!", index):
             end = text.find("*/", index + 2)
             index = length if end < 0 else end + 2
-        elif text[index:index + 4].lower() == "url(" and text[index + 4:index + 5].strip() not in {"\"", "'"}:
+        elif text[index:index + 4].lower() == "url(" and text[skip_space(text, index + 4):][:1] not in {"\"", "'"}:
             end = text.find(")", index)
             end = length if end < 0 else end + 1
             out.append(text[index:end])
@@ -109,6 +109,41 @@ def strip_css_comments(text: str) -> str:
             out.append(char)
             index += 1
     return "".join(out)
+
+
+def skip_space(text: str, index: int) -> int:
+    while index < len(text) and text[index] in " \t\n\r\f":
+        index += 1
+    return index
+
+
+def srcset_urls(value: str) -> list[str]:
+    """The URLs of a srcset, split the way browsers do.
+
+    A URL runs to the next whitespace, so a data: URL keeps its comma. The
+    descriptors after it run to the next comma outside parentheses.
+    """
+    urls: list[str] = []
+    index, length = 0, len(value)
+    while index < length:
+        while index < length and (value[index] in " \t\n\r\f" or value[index] == ","):
+            index += 1
+        if index >= length:
+            break
+        start = index
+        while index < length and value[index] not in " \t\n\r\f":
+            index += 1
+        url = value[start:index]
+        if url.endswith(","):
+            url = url.rstrip(",")
+        else:
+            depth = 0
+            while index < length and (value[index] != "," or depth):
+                depth += {"(": 1, ")": -1}.get(value[index], 0)
+                index += 1
+        if url:
+            urls.append(url)
+    return urls
 
 
 def code_points(value: str) -> tuple[int, int]:
@@ -122,8 +157,15 @@ def code_points(value: str) -> tuple[int, int]:
 class Bundle:
     """The font faces of one document, waiting until its text is known."""
 
-    def __init__(self) -> None:
+    def __init__(self, source: str) -> None:
         self.fonts: list[tuple[str, list[tuple[int, int]]]] = []
+        # A font face waits in the output as a comment with a token picked for
+        # this run, so text of the page that looks like a slot is left alone.
+        token = secrets.token_hex(8)
+        while token in source:
+            token = secrets.token_hex(8)
+        self.slot = re.compile(rf"/\*craft-font-face:{token}:(\d+)\*/")
+        self.token = token
 
     def css(self, text: str, base: Path, where: str, *, keep_fonts: bool = False) -> str:
         """Inlines local url() references. Font faces wait for the whole document."""
@@ -145,23 +187,26 @@ class Bundle:
             except ValueError:
                 return CSS_URL.sub(replace, block)
             self.fonts.append((CSS_URL.sub(replace, block), spans))
-            return f"/*craft-font-face:{len(self.fonts) - 1}*/"
+            return f"/*craft-font-face:{self.token}:{len(self.fonts) - 1}*/"
 
         if keep_fonts:
             return CSS_URL.sub(replace, text)
         return CSS_URL.sub(replace, FONT_FACE.sub(font, text))
 
-    def stylesheet(self, path: Path) -> str:
-        text = strip_css_comments(path.read_text(encoding="utf-8"))
+    def stylesheet(self, text: str, base: Path, where: str) -> str:
+        """A linked stylesheet or a <style> block, with comments gone and url() inlined."""
+        text = strip_css_comments(text)
         if re.search(r"@import\b", text, re.I):
-            fail(f"@import is not supported: {path.name}")
+            fail(f"@import is not supported: {where}")
         if "</style" in text.lower():
-            fail(f"CSS cannot be inlined as is, it contains </style: {path.name}")
-        return self.css(text, path.parent, path.name)
+            fail(f"CSS cannot be inlined as is, it contains </style: {where}")
+        return self.css(text, base, where)
 
     def finish(self, html: str) -> str:
         """Puts back the font faces whose characters the document uses."""
-        used = {ord(char) for char in FONT_SLOT.sub("", html) if ord(char) > 0x7F}
+        # Character references such as &#1046; count as the characters they
+        # stand for. Unescaping the whole page also covers attribute values.
+        used = {ord(char) for char in unescape(self.slot.sub("", html)) if ord(char) > 0x7F}
         # Every document has ASCII text, and the latin faces carry it.
         used.update(range(0x20, 0x7F))
 
@@ -171,7 +216,7 @@ class Bundle:
                 return ""
             return block
 
-        return FONT_SLOT.sub(restore, html)
+        return self.slot.sub(restore, html)
 
 
 class Rewriter(HTMLParser):
@@ -223,7 +268,7 @@ def bundle(index: Path) -> str:
     parser = Rewriter(source)
     parser.feed(source)
     parser.close()
-    state = Bundle()
+    state = Bundle(source)
     edits: list[tuple[int, int, str]] = []
     ends = sorted(parser.ends)
 
@@ -240,7 +285,7 @@ def bundle(index: Path) -> str:
 
         if tag == "style":
             close, _ = element_end("style", end)
-            edits.append((end, close, state.css(source[end:close], base, "<style>", keep_fonts=True)))
+            edits.append((end, close, state.stylesheet(source[end:close], base, "<style>")))
             continue
 
         changed = list(attrs)
@@ -254,7 +299,8 @@ def bundle(index: Path) -> str:
             relations = set(values.get("rel", "").lower().split())
             if is_local(reference):
                 if "stylesheet" in relations:
-                    css = state.stylesheet(resolve(base, reference, where))
+                    path = resolve(base, reference, where)
+                    css = state.stylesheet(path.read_text(encoding="utf-8"), path.parent, path.name)
                     media = f' media="{escape(values["media"], quote=True)}"' if values.get("media") else ""
                     edits.append((start, end, f"<style{media}>\n{css}</style>"))
                     continue
@@ -304,7 +350,7 @@ def bundle(index: Path) -> str:
                 continue
             if tag == "img" and name == "src":
                 continue
-            candidates = [part.strip().split()[0] for part in value.split(",") if part.strip()] if name == "srcset" else [value]
+            candidates = srcset_urls(value) if name == "srcset" else [value]
             for candidate in candidates:
                 if is_local(candidate):
                     fail(f"local asset left over, the bundle cannot inline {describe(name, value)} in {where}")
