@@ -35,16 +35,23 @@ const frames = ${JSON.stringify(viewports)}.map(([width, height]) => {
   document.body.append(frame);
   return frame;
 });
+// An exception in the probe ends the wait at once with its message,
+// instead of leaving the caller to poll until its timeout.
+const fail = (failure) => { window.craftCheck = { error: String(failure && failure.stack || failure) }; };
 const inspectWhenReady = () => {
-  const loaded = frames.every(frame => {
-    const document = frame.contentDocument;
-    if (!document || frame.contentWindow.location.href === 'about:blank' || document.readyState !== 'complete') return false;
-    ${initialized}
-  });
-  if (!loaded) { setTimeout(inspectWhenReady, 10); return; }
-  Promise.all(frames.map(frame => frame.contentDocument.fonts.ready)).then(() => {
-    window.craftCheck = frames.map(frame => craftProbe(frame, ${JSON.stringify(surface)}));
-  });
+  try {
+    const loaded = frames.every(frame => {
+      const document = frame.contentDocument;
+      if (!document || frame.contentWindow.location.href === 'about:blank' || document.readyState !== 'complete') return false;
+      ${initialized}
+    });
+    if (!loaded) { setTimeout(inspectWhenReady, 10); return; }
+    Promise.all(frames.map(frame => frame.contentDocument.fonts.ready)).then(() => {
+      window.craftCheck = frames.map(frame => craftProbe(frame, ${JSON.stringify(surface)}));
+    }).catch(fail);
+  } catch (failure) {
+    fail(failure);
+  }
 };
 inspectWhenReady();
 </script></body></html>`;
@@ -65,6 +72,7 @@ export async function probeViewports(page, index, surface, viewports = VIEWPORTS
     // A slow runner may need a while for three iframes of a long page.
     const results = await page.until('window.craftCheck', { timeout: 60000 });
     if (!results) throw Error('the page check did not finish in 60 s');
+    if (results.error) throw Error(`the page check failed in the page: ${results.error}`);
     return results;
   } finally {
     await rm(folder, { recursive: true, force: true });

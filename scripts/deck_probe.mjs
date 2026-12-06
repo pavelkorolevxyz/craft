@@ -777,18 +777,14 @@ try {
 
   // ---------- panel on reference screens and the keyboard after it ----------
   await pass('panel', async () => {
-    // One load, then each screen by a viewport change: the deck lays out on
-    // resize the same way it does on load. Each screen starts on page 1 with
-    // nothing focused, and the H key opens the panel when it is closed.
+    // A fresh load at each screen: a deck may set up its keys and layout
+    // from the width it starts at, and a resize does not repeat that. The
+    // browser tab is reused, only the document is new.
     const screens = [...VIEWPORTS, [844, 390]];
-    await open('reveal=steps&motion=static&theme=dark', '1', screens[0]);
     for (const [width, height] of screens) {
-      await page.viewport(width, height);
+      await open('reveal=steps&motion=static&theme=dark', '1', [width, height]);
       await page.evaluate(`(async () => {
-        document.activeElement?.blur();
-        craftDeck.go(1);
-        const panel = document.querySelector('.help-panel');
-        if (!panel || panel.hidden) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'h' }));
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'h' }));
         await __probe.settle();
         return true;
       })()`);

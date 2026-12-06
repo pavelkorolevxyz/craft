@@ -254,9 +254,13 @@ def test_deck_map_parity(root: Path) -> None:
     script = """
 import { launch } from '%s';
 const page = await launch();
-await page.navigate(process.argv[1], "document.readyState === 'complete' && Boolean(window.craftDeck)");
-console.log(JSON.stringify(await page.evaluate('craftDeck.pages()')));
-process.exit(0);
+// close() stops the browser and removes its profile folder, also on failure.
+try {
+  await page.navigate(process.argv[1], "document.readyState === 'complete' && Boolean(window.craftDeck)");
+  console.log(JSON.stringify(await page.evaluate('craftDeck.pages()')));
+} finally {
+  await page.close();
+}
 """ % (ROOT / "scripts/cdp.mjs").as_uri()
     result = subprocess.run([node(), "--input-type=module", "-e", script, index.as_uri()], cwd=ROOT, text=True, capture_output=True, timeout=120)
     assert result.returncode == 0, result.stderr

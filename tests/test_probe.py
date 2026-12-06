@@ -9,13 +9,18 @@ must fail with a clear message.
 
 from __future__ import annotations
 
+import io
 import json
+import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
@@ -141,6 +146,11 @@ CASES: list[tuple[str, str, str, str, str | None]] = [
      STATEMENT.format(key="cover", body='<h2 class="type-hero">Statement</h2><div class="cover-all"></div>'),
      ".slide { isolation: auto !important; } .cover-all { position: fixed; left: 0; right: 0; bottom: 0; height: 40vh; z-index: 50; background: var(--bg); }",
      "", "is covered by"),
+    # Loaded narrow, the deck drops its H key. A resize from a wide load
+    # never runs that code, so only a fresh load at each width catches it.
+    ("H breaks when loaded narrow", GOOD, "",
+     "if (innerWidth < 500) addEventListener('keydown', (event) => { if (event.key.toLowerCase() === 'h') event.stopImmediatePropagation(); }, true);",
+     "at 390×844 the H key does not open the control panel"),
     ("hidden clip plays", GOOD,
      "", "setInterval(() => document.querySelectorAll('video').forEach((video) => video.play().catch(() => {})), 100);",
      "video on a hidden page is playing"),
@@ -208,6 +218,7 @@ CASE_PASSES = {
     "QR as an image without a link": "frames",
     "animation pages the deck": "motion",
     "content covers the panel": "phone",
+    "H breaks when loaded narrow": "panel",
     "hidden clip plays": "video",
     "print loses a page": "print",
     "bento tiles of different heights": "frames",
@@ -354,6 +365,96 @@ def check_cdn_rule_parity(root: Path) -> None:
     expected = {url for url, ok in CDN_CASES if not ok}
     assert flagged == expected, f"deck_probe.mjs disagrees with check_project: flagged {sorted(flagged)}, expected {sorted(expected)}"
     print("✓ the static check and the probe pin CDN URLs the same way")
+def check_release_radius(root: Path) -> None:
+    """A fractional data-release-videos still releases a clip that is far behind.
+
+    2.5 counts as 2 pages. The clip sits on page 4, and by page 9 it is 5
+    pages back, so it must be released.
+    """
+    statement = lambda key: STATEMENT.format(key=key, body=f'<h2 class="type-hero">{key}</h2>')
+    slides = "\n".join([statement("one"), statement("two"), DEMO, *(statement(f"after-{n}") for n in range(6))])
+    index = build(root, "release radius", slides)
+    document = index.read_text(encoding="utf-8")
+    assert '<div class="deck">' in document, "the starter changed the .deck element"
+    index.write_text(document.replace('<div class="deck">', '<div class="deck" data-release-videos="2.5">', 1), encoding="utf-8")
+    script = """
+import { launch } from '%s';
+const page = await launch();
+try {
+  await page.navigate(process.argv[1] + '#1', "document.readyState === 'complete' && Boolean(window.craftDeck && window.craftMedia)");
+  const clip = "craftMedia.state().find((item) => item.page === 4)";
+  await page.evaluate('craftDeck.go(4)');
+  const warmed = await page.until(`${clip}.readyState > 0`, { timeout: 5000 });
+  for (let n = 5; n <= 9; n += 1) {
+    await page.evaluate(`craftDeck.go(${n})`);
+    await page.until(`craftDeck.current === ${n}`, { timeout: 1000 });
+    await page.evaluate('new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))');
+  }
+  const released = await page.until(`${clip}.released`, { timeout: 1000 });
+  console.log(JSON.stringify({ warmed, released, radius: await page.evaluate('craftMedia.radius.release') }));
+} finally {
+  await page.close();
+}
+""" % (ROOT / "scripts/cdp.mjs").as_uri()
+    result = subprocess.run([node(), "--input-type=module", "-e", script, index.as_uri()], cwd=ROOT, text=True, capture_output=True, timeout=120)
+    seen = json.loads(result.stdout or "{}")
+    assert seen.get("warmed") and seen.get("released") and seen.get("radius") == 2, f"a fractional release radius kept the clip loaded: {seen} {result.stderr}"
+    print("✓ a fractional release radius still releases a distant clip")
+
+
+def check_fast_failures(root: Path) -> None:
+    """A probe that throws and a page that never gets ready fail at once."""
+    project = root / "probe-throws"
+    project.mkdir()
+    index = project / "index.html"
+    index.write_text(
+        '<!doctype html><html lang="en"><meta charset="utf-8"><title>Throws</title>'
+        "<main><p>Text</p></main>"
+        "<script>Element.prototype.getBoundingClientRect = () => { throw Error('rect is broken'); };</script></html>",
+        encoding="utf-8",
+    )
+    started = time.monotonic()
+    result = subprocess.run([node(), str(ROOT / "scripts/page_check.mjs"), str(index)], cwd=ROOT, text=True, capture_output=True, timeout=120)
+    took = time.monotonic() - started
+    assert result.returncode != 0 and "rect is broken" in result.stderr, f"the probe error was not reported: {result.stdout}{result.stderr}"
+    assert took < 30, f"page_check.mjs took {took:.0f} s to report a probe error"
+    print("✓ an error in the page probe is reported at once")
+    script = """
+import { launch } from '%s';
+const page = await launch();
+try {
+  await page.navigate(process.argv[1], 'false', { timeout: 500 });
+  console.log('loaded');
+} catch (failure) {
+  console.log('threw: ' + failure.message);
+} finally {
+  await page.close();
+}
+""" % (ROOT / "scripts/cdp.mjs").as_uri()
+    result = subprocess.run([node(), "--input-type=module", "-e", script, index.as_uri()], cwd=ROOT, text=True, capture_output=True, timeout=60)
+    assert result.stdout.startswith("threw:") and "did not load" in result.stdout, f"navigate() ignored its timeout: {result.stdout}{result.stderr}"
+    print("✓ navigate() throws when the page never gets ready")
+
+
+def check_session_endpoint(outer: BrowserSession) -> None:
+    """An inner session gives CRAFT_CDP_ENDPOINT back on close and on a crash."""
+    inner = BrowserSession()
+    assert os.environ.get("CRAFT_CDP_ENDPOINT") == inner.endpoint != outer.endpoint
+    inner.close()
+    assert os.environ.get("CRAFT_CDP_ENDPOINT") == outer.endpoint, "closing an inner session dropped the outer endpoint"
+    # A session whose helper died: its output ends without a goodbye. A
+    # stand-in process keeps a real Chromium from being orphaned here.
+    crashed = BrowserSession.__new__(BrowserSession)
+    waiting = [threading.Event(), {}]
+    crashed.__dict__.update(
+        _previous=outer.endpoint, endpoint="ws://ended", _lock=threading.Lock(), _pending={1: waiting}, _ended=False,
+        process=SimpleNamespace(stdout=io.StringIO("")),
+    )
+    os.environ["CRAFT_CDP_ENDPOINT"] = crashed.endpoint
+    crashed._read()
+    assert os.environ.get("CRAFT_CDP_ENDPOINT") == outer.endpoint, "a session that died kept its endpoint in the environment"
+    assert waiting[0].is_set() and crashed._ended, "a session that died left a request waiting"
+    print("✓ a browser session restores CRAFT_CDP_ENDPOINT")
 
 
 def main() -> None:
@@ -365,9 +466,12 @@ def main() -> None:
     session = BrowserSession.shared()
     with tempfile.TemporaryDirectory(prefix="craft-probe-") as directory:
         root = Path(directory)
+        check_session_endpoint(session)
         check_interface_colors(root)
         check_cdn_pinning(root)
         check_cdn_rule_parity(root)
+        check_release_radius(root)
+        check_fast_failures(root)
         for name, slides, css, expected in STATIC_CASES:
             index = build(root, name, slides, css)
             result = subprocess.run([sys.executable, str(CHECK_PROJECT), str(index.parent), "--static-only"], cwd=ROOT, text=True, capture_output=True)
