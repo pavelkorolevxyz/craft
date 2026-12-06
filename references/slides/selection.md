@@ -44,7 +44,7 @@ Values of `data-slide-layout`. `compose.py <project> --list-fragments` lists the
 
 ## Checking the relation and the accent
 
-For a comparison, finish the sentence "I compare ___ and ___ by ___". For Before / After, also name the one object and the change. Both sides use the same criteria and units. If two options have no transition between them, say so. The accented right half of a ready template does not pick a winner: equal options need neutral columns or a table.
+For a comparison, finish the sentence "I compare ___ and ___ by ___". For Before / After, also name the one object and the change. Both sides use the same criteria and units. The right side keeps the template's accent fill as the second state or the result. Do not repaint it neutral. Options with no order go into a table.
 
 For each arrow, name the real relation: "___ passes ___ to ___", "___ depends on ___" or another exact relation. If an arrow only means "next point of the talk", it is a list. Do not add a branch or a loop the data does not have.
 
@@ -78,6 +78,7 @@ One `.frag` is one click in HTML order. The markup is in the [mechanics](authori
 
 - A claim slide carries one idea. The subtitle explains the title and does not hide a second claim. A second idea gets its own slide or a list.
 - An image caption adds a fact, a source or a date. It does not retell the frame.
+- Small text under the main text (`.type-note`, `SOURCE`, a code `FINDING`) is off by default. Add it only for the source of outside data or a limit that changes how to read a number. Never to restate the title, add a side number or explain the obvious. If the title needs a note, rewrite the title.
 - A one-line subtitle has no final period.
 - Replace internal file, flag and class names with a short plain description if the audience does not know them.
 - A demo shows the real product or an honestly labeled reconstruction.

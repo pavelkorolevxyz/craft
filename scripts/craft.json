@@ -695,8 +695,7 @@
           "path": "assets/slides/fragments/statement.html",
           "purpose": "Standalone finding, frame or bridge in one sentence",
           "placeholders": {
-            "STATEMENT": "text",
-            "QUALIFIER": "text"
+            "STATEMENT": "text"
           },
           "dependencies": []
         },
@@ -706,6 +705,7 @@
           "purpose": "Short points united by one question or finding",
           "placeholders": {
             "SLIDE_TITLE": "text",
+            "LIST_STYLE": ["bullets", "plain-list"],
             "LIST_ITEMS": "html"
           },
           "dependencies": []
@@ -728,7 +728,7 @@
             "SLIDE_TITLE": "text",
             "MEDIA": "html",
             "FINDING": "text",
-            "SOURCE": "text"
+            "SOURCE": "note"
           },
           "dependencies": []
         },
@@ -741,7 +741,7 @@
             "CHART_SUMMARY": "text",
             "CHART_ROWS": "html",
             "FINDING": "text",
-            "SOURCE": "text"
+            "SOURCE": "note"
           },
           "dependencies": []
         },
@@ -754,7 +754,7 @@
             "TABLE_CAPTION": "text",
             "TABLE_HEADINGS": "html",
             "TABLE_ROWS": "html",
-            "SOURCE": "text"
+            "SOURCE": "note"
           },
           "dependencies": []
         },
@@ -767,7 +767,7 @@
             "CODE_LANGUAGE": "token",
             "HIGHLIGHT_LINES": "text",
             "CODE": "text",
-            "FINDING": "text"
+            "FINDING": "note"
           },
           "dependencies": [
             "assets/slides/vendor/highlight.min.js",
@@ -1039,6 +1039,7 @@
             "causal or spatial links between items matter"
           ],
           "variable": [
+            "numbers for a spoken order or circles for equal points",
             "two to six points",
             "short notes on some points",
             "step reveal during the talk"
@@ -1049,7 +1050,8 @@
           ],
           "slots": {
             "SLIDE_TITLE": "Finding or question that unites the points",
-            "LIST_ITEMS": "List items with the same internal structure"
+            "LIST_STYLE": "bullets for a spoken order: a number column, each item has data-n=\"01\". plain-list for equal points with no order: a circle before the text",
+            "LIST_ITEMS": "Items of one structure: <li data-n=\"01\"><div><strong>Point</strong><small>Optional note</small></div></li>. The point is <strong>, not a heading: a list after the cover has no h2 above it. A plain-list item has no data-n"
           },
           "reveal": {
             "default": "none",
@@ -1076,16 +1078,14 @@
           ],
           "variable": [
             "the claim wording",
-            "one short qualifier",
             "a neutral fill for a frame, a bridge or a fact; `surface-accent` for the finding the audience takes away"
           ],
           "fixed": [
             "one thought",
-            "the claim stays the main object on the slide"
+            "the claim stands on its own: no caption, note or source under it"
           ],
           "slots": {
-            "STATEMENT": "Self-contained claim",
-            "QUALIFIER": "Optional qualifier or source"
+            "STATEMENT": "Self-contained claim"
           },
           "reveal": {
             "default": "none",
@@ -1114,7 +1114,7 @@
           "variable": [
             "text, metrics or images inside the sides",
             "side names",
-            "accent on the side the claim singles out; equal options stay neutral"
+            "the order of the sides: the right side keeps the accent fill as the second state or the option the talk lands on"
           ],
           "fixed": [
             "two comparable areas",
@@ -1237,7 +1237,7 @@
             "CODE_LANGUAGE": "Language for highlighting",
             "HIGHLIGHT_LINES": "Focus lines",
             "CODE": "Full readable snippet",
-            "FINDING": "What the highlighted lines prove"
+            "FINDING": "Optional. Leave out when the title already states what the lines prove"
           },
           "reveal": {
             "default": "none",
@@ -1276,7 +1276,7 @@
             "SLIDE_TITLE": "Finding or context of the image",
             "MEDIA": "Image, diagram or standalone visualization",
             "FINDING": "What to notice",
-            "SOURCE": "Source or limitation"
+            "SOURCE": "Optional. Where outside media comes from, or a limit that changes how to read it. Leave out for the speaker's own screens"
           },
           "reveal": {
             "default": "none",
@@ -1358,7 +1358,7 @@
             "TABLE_CAPTION": "Exact dataset name",
             "TABLE_HEADINGS": "Column headings",
             "TABLE_ROWS": "Rows of the same kind",
-            "SOURCE": "Source, period and unit"
+            "SOURCE": "Optional. Source, period and unit of outside data. Leave out when the title, caption and headings already say it"
           },
           "reveal": {
             "default": "none",
@@ -1436,7 +1436,7 @@
             "CHART_SUMMARY": "Text description of the data and the finding",
             "CHART_ROWS": "Markup of a fitting visualization",
             "FINDING": "Short finding next to the chart",
-            "SOURCE": "Source, period and unit"
+            "SOURCE": "Optional. Source, period and unit of outside data. Leave out for the speaker's own measurements or when the axes already say it"
           },
           "reveal": {
             "default": "none",
@@ -1754,7 +1754,7 @@
           "layout": "statement",
           "job": "One statement gets the whole slide",
           "useWhen": "Use for a finding or a turn in the argument",
-          "variable": "Change the fill and the short qualifier"
+          "variable": "Change the fill and the wording"
         },
         {
           "id": "argument-list",

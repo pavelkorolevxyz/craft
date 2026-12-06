@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased
+
+### Skill
+
+- A `statement` slide holds only the claim. The fragment lost its `QUALIFIER` slot, the catalog claims lost their notes, and the talk outline says not to add a caption, number or source under a claim.
+- Small text under the main text is off by default. `SOURCE` on `figure`, `table` and `chart` and `FINDING` on `code` are optional notes: left out, they leave no empty element. The selection rules say when a note is worth it.
+- The comparison rules no longer ask for neutral columns. The right side keeps the template's accent fill as the second state or the result, and options with no order go into a table.
+- A change of state shows as motion from the old state to the new one, drawn by the subject's own code. The motion reference has a section on it.
+- Plan chapters sit on one level of abstraction. A plan item is a topic, not a finding or a detail of one chapter.
+- A subject that already has its own markup goes on the slide as that markup, not redrawn and not as screenshots. Each state is a reveal step, and on a forward step the values run to the new state through the original drawing code. No embedded site, buttons or manual scroll.
+
+### Slides
+
+- With a mouse, the button that shows the controls is back in the bottom right corner, where the panel's close button is.
+- A touch screen has no such button and nothing covers the page number. A tap works as in a reader app: the left third goes back, the right third forward, the middle shows or hides the panel.
+- The `list` fragment takes `LIST_STYLE`: `bullets` with a number column for a spoken order, or `plain-list` with a circle for equal points. A point's title is a `<strong>`, so a plan right after the cover no longer skips a heading level. An `h3` title still works. A `plain-list` point with a title and a note keeps the circle on the title's first line.
+- A `figure` with a contained image sizes its media column from the image. A narrow image no longer leaves a wide gap before the text. Wide images keep the old share.
+- The chapter curtain is gone. Moving to or from a divider no longer sweeps an accent fill across the screen, and the next slide starts its motion right away.
+
+### Checks and tooling
+
+- A placeholder of kind `note` is optional in `compose.py`. A placeholder can also list its allowed values, and `compose.py` rejects any other.
+- A `.bullets` item without `data-n` fails the check, since it leaves an empty number column. Items of a list nested in a point are not counted.
+
 ## 1.1.0
 
 ### Skill

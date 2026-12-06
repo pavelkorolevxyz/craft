@@ -333,17 +333,16 @@ body {
   visibility: visible;
 }
 .help-panel[hidden] { display: none; }
-/* The button sits in the top right corner. The page number is at the bottom
-   right, and on touch screens, where the button is always visible, it covered
-   the number. A slide title takes at most 70% of the width, so this corner is
-   usually empty. */
+/* The button sits in the bottom right corner, where the close button of the
+   open panel is. It shows only while the mouse is in that corner, so it does
+   not stay over the page number. */
 .help-reveal-zone {
   position: fixed;
-  right: 0; top: 0;
+  right: 0; bottom: 0;
   z-index: 20;
   width: 7rem; height: 6rem;
-  display: grid; place-items: start end;
-  padding: .75rem .75rem 0 0;
+  display: grid; place-items: end end;
+  padding: 0 .75rem .75rem 0;
   pointer-events: none;
 }
 .help-reveal {
@@ -377,17 +376,15 @@ body {
   border-color: var(--accent-mark);
   color: var(--accent);
 }
-.help-reveal .shortcut-key { top: auto; bottom: -.45rem; transform: translate(-50%, 100%); }
 .help-reveal:hover .shortcut-key,
 .help-reveal:focus-visible .shortcut-key {
-  transform: translate(-50%, 100%);
   opacity: 1;
   visibility: visible;
 }
+/* A touch screen has no button. As in a reader app, a tap in the middle of
+   the screen shows and hides the panel, so nothing covers the page number. */
 @media (hover: none), (pointer: coarse) {
-  .help-reveal-zone { pointer-events: auto; }
-  .help-reveal { opacity: 1; pointer-events: auto; }
-  .help-reveal .shortcut-key { display: none; }
+  .help-reveal-zone { display: none; }
 }
 .help-reveal-zone:has(.help-reveal[hidden]) { display: none; }
 

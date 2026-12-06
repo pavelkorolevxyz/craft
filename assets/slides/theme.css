@@ -340,8 +340,12 @@
   text-align: center;
   font: 700 3.1cqw/1 var(--font-display); letter-spacing: -.03em; color: var(--accent);
 }
-.bullets li h3 { font: 600 2.25cqw/1.25 var(--font-display); letter-spacing: -.02em; margin: 0 0 .7cqh; }
-.bullets li small { font: 400 1.6cqw/1.5 var(--font-text); opacity: .85; }
+/* A point's title is a <strong>. An h3 still works where a divider h2 comes before. */
+:is(.bullets, .plain-list) li > div > :is(h3, strong):first-child { display: block; font: 600 2.25cqw/1.25 var(--font-display); letter-spacing: -.02em; margin: 0 0 .7cqh; }
+.bullets li small, .plain-list li small { font: 400 1.6cqw/1.5 var(--font-text); opacity: .85; }
+/* A list point with a title: the circle sits on the title's first line. */
+.plain-list > li:has(> div > :is(h3, strong):first-child) { align-items: start; }
+.plain-list > li:has(> div > :is(h3, strong):first-child)::before { margin-top: calc((2.25cqw * 1.25 - var(--marker-size)) / 2); }
 /* --- 06 comparison: "After" appears on the right as the next page --- */
 .comparison-split {
   position: absolute; inset: 0;
@@ -488,6 +492,16 @@
   color: var(--muted);
 }
 .figure .content-block { --gap: 1.4cqh; min-height: 0; }
+/* With a contained image the media column is as wide as the image at full
+   height, up to the usual share. A narrow image keeps the text next to it. */
+.s-figure .figure:has(> .frame > .media-contain) { display: flex; }
+.s-figure .figure > .frame:has(> .media-contain) {
+  flex: none;
+  height: 100%;
+  aspect-ratio: var(--media-ratio, 1.6);
+  max-width: calc((100% - 3cqw) * .45);
+}
+.s-figure .figure:has(> .frame > .media-contain) > .content-block { flex: 1 1 0; min-width: 0; }
 
 /* --- 11 results table --- */
 .data-table { border-collapse: collapse; width: 100%; font: 500 2cqw/1.28 var(--font-text); }
@@ -1347,9 +1361,9 @@
    Motion shows what the step adds and where it comes from: a chart grows
    to its value, a counter counts, an arrow draws toward the node it
    delivers to, a time axis reaches the new event, a rule or an underline
-   draws under what it marks, a chapter change sweeps a curtain. Each move
-   plays once and ends at rest. Content never fades, slides or wipes in:
-   it is drawn, like a line, or simply there.
+   draws under what it marks. Each move plays once and ends at rest.
+   Content never fades, slides or wipes in: it is drawn, like a line, or
+   simply there.
 
    deck.js grants motion with the data-reveal attribute. What the forward
    transition revealed gets it. So on later steps, on going back and on
@@ -1491,8 +1505,8 @@
 /* ============================================================
    Showreel layer
 
-   A chapter change sweeps an accent curtain across the screen, and the
-   diagonal lanes on the cover and dividers drift while the slide is open.
+   The diagonal lanes on the cover and dividers drift while the slide is
+   open. A slide change itself has no transition: the next slide is there.
    Nothing fades or wipes in: content is either drawn, like a line, or
    simply there.
    ============================================================ */
@@ -1513,35 +1527,8 @@
   animation: line-up 800ms cubic-bezier(.16, 1, .3, 1) calc(var(--line) * 140ms) both;
 }
 
-/* Chapter change, in and out: the slide we left stays on screen, an
-   accent curtain slides over it, and when the curtain moves on the next
-   slide is already behind it. This plays on entering a divider and on
-   leaving one. The entering slide stays hidden for the first half; only
-   its curtain is visible. */
-@keyframes curtain { 0% { translate: -100% 0; } 45%, 55% { translate: 0 0; } 100% { translate: 100% 0; } }
-@keyframes behind-curtain { from { visibility: hidden; } }
-@media screen {
-  .deck:not([data-mode="grid"], [data-mode="strip"]) .slides:is(:has(> .s-section[data-active][data-reveal]), :has(> .s-section[data-leaving])) > .slide:is([data-leaving], [data-active][data-reveal]) {
-    display: block;
-    grid-area: 1 / 1;
-  }
-  .deck:not([data-mode="grid"], [data-mode="strip"]) .slides:is(:has(> .s-section[data-active][data-reveal]), :has(> .s-section[data-leaving])) > .slide[data-active][data-reveal] {
-    z-index: 1;
-    animation: behind-curtain 500ms steps(1, end) both;
-  }
-  .deck:not([data-mode="grid"], [data-mode="strip"]) .slides:is(:has(> .s-section[data-active][data-reveal]), :has(> .s-section[data-leaving])) > .slide[data-active][data-reveal] > .slide-canvas::after {
-    content: "";
-    position: absolute; inset: 0; z-index: 5;
-    visibility: visible;
-    background: var(--accent-fill);
-    animation: curtain 1000ms cubic-bezier(.76, 0, .24, 1) both;
-    pointer-events: none;
-  }
-}
-
 @keyframes lanes-drift { to { transform: translateX(-100px); } }
-/* The leaving divider keeps drifting under the curtain instead of jumping back. */
-.slide:is([data-active], [data-leaving]) .lanes path { animation: lanes-drift 16s linear infinite; }
+.slide[data-active] .lanes path { animation: lanes-drift 16s linear infinite; }
 
 /* ============================================================
    Compositions that kept coming up in talks

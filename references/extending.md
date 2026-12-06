@@ -68,7 +68,9 @@ Placeholder types:
 - `html`, semantic markup passed explicitly;
 - `id`, an element id;
 - `number`, a number for a counter or a CSS parameter;
-- `token`, one safe class or mode name.
+- `token`, one safe class or mode name;
+- `note`, optional text in its own element: left out, the element goes too;
+- a list of names, such as `["bullets", "plain-list"]`: one of these class names and nothing else.
 
 The format sets `fragmentTarget`, the selector of the container that receives fragments. A slide fragment's `id` matches its `data-slide-layout`. Placeholder names in the registry must match the file's placeholders exactly. `scripts/check.py` checks this.
 

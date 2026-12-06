@@ -7,7 +7,7 @@ This order fits a public talk.
 1. `cover`: title and author on a red fill with lines. `scaffold.py --author "Pavel Korolev"` adds the cover. The authorless `title` layout is for material nobody presents: a handout deck, a recording, an internal review.
 2. `context` "About me", if the audience does not know the speaker and their background affects trust. Name, role, one reason to trust them, a photo.
 3. Framing: a neutral `statement` on what the talk is about, if the audience may expect something else. For example: "This talk is about a hobby side project".
-4. Plan: a `list` titled "Plan" with chapter names, items revealed one at a time. Plan items have no subtitle.
+4. Plan: a `list` titled "Plan" with chapter names, items revealed one at a time. Plan items have no subtitle. Chapters sit on one level of abstraction: short topics of the same kind, each a comparable share of the talk. A plan item is not a claim, a finding or a detail of one chapter. "Context, Architecture, Results" is a plan. "Context, Caching halved latency" mixes a topic with a finding.
 5. Before each chapter from the plan, a `section` numbered `01`, `02` with the same name as in the plan. Subsections get no divider. A one-slide chapter does not need one.
 6. A chapter holds episodes, described below. Each conclusion follows its episodes.
 7. Before the end you may collect conclusions in a "What I took away" list, revealed one at a time. The summary repeats conclusions already shown and adds no new ones.
@@ -28,6 +28,7 @@ A red fill (`surface-accent` on `.s-statement`) marks a conclusion the audience 
 ## Wording
 
 - A claim title is one sentence. A second idea goes into a list, steps or a comparison. Avoid two claims in a row.
+- A `statement` is the large claim alone. Do not add a caption, a note, a number or a source under it. If the claim needs one to be understood, rewrite the claim. Evidence goes on its own slide before or after.
 - A subtitle refines the title in one sentence with no final period. An idea of its own gets its own slide.
 - Write conclusions in the first person about your experience: "it worked in my project", "the cost was". Do not generalize one case to the whole industry.
 - Keep internal file names and jargon only if the audience knows them.

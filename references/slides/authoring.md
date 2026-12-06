@@ -8,7 +8,7 @@ Live examples: `catalog/slides/index.html` and `case-study.html`. Do not copy th
 
 One slide is one `<section class="slide" data-slide-layout="..." data-key="...">`. Leave `<p class="slide-number"></p>` empty, the mechanics fill in the number. The deck's first heading is an `h1`. Other slides may use `.slide-title`.
 
-Start a standard slide with `compose.py --key`, not markup from memory. The check matches each layout against its traits in `layoutGuidance.signature`: an end slide without `.s-end`, a resource without `.qr-link` or a list without `.bullets` fails. If no layout solves the task, mark the slide `data-composition="local"` and give the reason in `data-local-reason`. Set `data-slide-layout` to the closest layout. Do not add kickers or navigation labels to the number, the top left title, dividers, the cover or the end: the check compares chrome positions across all pages of one layout.
+Start a standard slide with `compose.py --key`, not markup from memory. The check matches each layout against its traits in `layoutGuidance.signature`: an end slide without `.s-end`, a resource without `.qr-link` or a list without `.bullets` or `.plain-list` fails. If no layout solves the task, mark the slide `data-composition="local"` and give the reason in `data-local-reason`. Set `data-slide-layout` to the closest layout. Do not add kickers or navigation labels to the number, the top left title, dividers, the cover or the end: the check compares chrome positions across all pages of one layout.
 
 ## Key, not number
 
@@ -48,7 +48,7 @@ Shown content stays in place. Mark an intended layout change between steps with 
 
 ## Controls and accessibility
 
-Arrow keys and space change pages. `G` toggles the grid, `L` the strip, `F` full screen, `T` the theme, `M` motion, `H` the control panel. The browser remembers the theme.
+Arrow keys and space change pages. On a touch screen a tap on the left third goes back, on the right third forward, in the middle shows or hides the control panel. `G` toggles the grid, `L` the strip, `F` full screen, `T` the theme, `M` motion, `H` the control panel. The browser remembers the theme.
 
 A slide's accessible name comes from its first `h1`, `h2`, `h3` or `.slide-title`. A table needs a slide title and a `caption`. The mechanics link them with `aria-labelledby`.
 
