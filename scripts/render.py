@@ -42,9 +42,10 @@ SHOT_LABELS = {
     "slides-catalog-parts": "Slide catalog · parts of a whole in the light theme",
     "slides-catalog-recording": "Slide catalog · mobile recording",
     "slides-catalog-grid": "Slide catalog · grid overview",
-    "slides-case-study-cover": "Craft mini deck · cover",
-    "slides-case-study-grid": "Craft mini deck · linked overview",
-    "slides-case-study-recording": "Craft mini deck · mobile recording",
+    "slides-case-study-cover": "How a Craft deck gets built · cover",
+    "slides-case-study-grid": "How a Craft deck gets built · linked overview",
+    "slides-case-study-recording": "How a Craft deck gets built · mobile recording",
+    "slides-delivery-demo-cover": "Stage, phone and paper · cover",
 }
 
 SHOTS = (
@@ -70,6 +71,7 @@ SHOTS = (
     Shot("slides-case-study", "slides-case-study-cover", 1280, 720, "?theme=light#1"),
     Shot("slides-case-study", "slides-case-study-grid", 1440, 900, "?theme=light&view=grid#1"),
     Shot("slides-case-study", "slides-case-study-recording", 390, 844, "?theme=light#4"),
+    Shot("slides-delivery-demo", "slides-delivery-demo-cover", 1280, 720, "?theme=light#1"),
 )
 
 
@@ -119,6 +121,7 @@ def main() -> None:
             "catalog-grid": ROOT / "tests/fixtures/interface-catalog-grid.html",
             "slides-catalog": ROOT / "catalog/slides/index.html",
             "slides-case-study": ROOT / "catalog/slides/case-study.html",
+            "slides-delivery-demo": ROOT / "catalog/slides/delivery-demo.html",
         }
         rendered: list[tuple[Shot, Path]] = []
         for shot in SHOTS:

@@ -285,6 +285,7 @@ VISUAL_CHECKS = {
     "clipped": "text clipped by container",
     "tiny": "text smaller than 12 px",
     "headingScale": "a lower heading is larger than the h1: the page title must be the h1",
+    "stuck": "a heading sits on the block under it with no gap: a broader selector may have reset that block's margin",
     "contrast": "text contrast below WCAG AA",
     "smallTargets": "tap target smaller than 24 px",
 }

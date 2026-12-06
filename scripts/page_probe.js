@@ -3,6 +3,9 @@
 // The visual checks look for what a reader would see: overlapping and overflowing text,
 // low contrast, small type and small tap targets.
 
+// The smallest gap between a heading's text and the block under it, in heading font sizes.
+const HEADING_GAP = 0.1;
+
 function craftProbe(frame, surface) {
   const win = frame.contentWindow;
   const document = frame.contentDocument;
@@ -119,6 +122,19 @@ function craftProbe(frame, surface) {
   const titleSize = title ? parseFloat(styleOf(title).fontSize) : Infinity;
   const headingScale = [...document.querySelectorAll("h2,h3,h4,h5,h6")].filter(visible).filter((el) => parseFloat(styleOf(el).fontSize) > titleSize + 0.5);
 
+  // A heading belongs to the content under it, so it needs a visible gap there.
+  // Without one it reads as part of that block. This happens when a broader
+  // selector, such as "main ul { margin: 0 }", overrides the block's own margin.
+  const stuck = [...document.querySelectorAll("h1,h2,h3,h4,h5,h6")].filter(visible).filter((heading) => {
+    let next = heading.nextElementSibling;
+    while (next && !visible(next)) next = next.nextElementSibling;
+    if (!next) return false;
+    const text = textRect(heading);
+    const box = next.getBoundingClientRect();
+    if (box.top < text.bottom - 1 || Math.min(text.right, box.right) - Math.max(text.left, box.left) < 8) return false;
+    return box.top - text.bottom < parseFloat(styleOf(heading).fontSize) * HEADING_GAP;
+  });
+
   const pinned = (el) => { for (let p = el; p; p = p.parentElement) if (["fixed", "sticky"].includes(styleOf(p).position)) return true; return false; };
   const placed = prose.filter((el) => !pinned(el)).map((el) => [el, textRect(el)]).filter(([, r]) => r.width > 2 && r.height > 2);
   const overlaps = [];
@@ -211,6 +227,7 @@ function craftProbe(frame, surface) {
     clipped: sample(clipped), clippedCount: clipped.length,
     tiny: sample(tiny), tinyCount: tiny.length,
     headingScale: sample(headingScale), headingScaleCount: headingScale.length,
+    stuck: sample(stuck), stuckCount: stuck.length,
     contrast: contrast.slice(0, 3), contrastCount: contrast.length,
     smallTargets: sample(smallTargets), smallTargetsCount: smallTargets.length,
   });

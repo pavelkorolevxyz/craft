@@ -30,11 +30,13 @@
     .docs-body h2 { margin-bottom: var(--space-3); }
     .docs-body p, .docs-body ul, .docs-body ol { margin-block: 0 var(--space-3); }
     .docs-body .code-block { margin-block: var(--space-3) var(--space-4); }
-    .samples { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--space-5); margin: var(--space-4) 0 0; padding: 0; list-style: none; }
+    /* A heading owns the gap under it. The block below may lose its own top margin to .docs-body ul. */
+    .docs-body h3 { margin: var(--space-6) 0 var(--space-3); }
+    .samples { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--space-5); padding: 0; list-style: none; }
     .sample { display: grid; align-content: start; gap: var(--space-2); }
     .sample img { display: block; width: 100%; height: auto; border: 1px solid var(--craft-line); }
-    .sample h3 { margin: var(--space-2) 0 0; }
-    .sample h3 a { display: inline-block; padding-block: var(--space-1); }
+    .sample h4 { margin: var(--space-2) 0 0; }
+    .sample h4 a { display: inline-block; padding-block: var(--space-1); }
     .sample p { margin: 0; color: var(--muted); }
     /* The site header is the theme's single bar, pinned to the top. */
     .site-head { position: sticky; top: 0; z-index: 3; box-sizing: border-box; height: var(--site-head-height); }
@@ -157,26 +159,35 @@ Add a summary block to my site, Craft styles only: …</code></pre>
         <section id="samples" aria-labelledby="samples-title">
           <h2 id="samples-title">Samples</h2>
           <p>Live pages built with Craft. They open in the browser as they are; switch the theme with the button in their header or <kbd>T</kbd> in a deck.</p>
+          <h3>Catalogs</h3>
           <ul class="samples">
             <li class="sample">
-              <a href="catalog/interfaces/showcase.html" aria-label="Open the showcase dashboard" tabindex="-1"><img src="images/interface-showcase-dark.webp" alt="A dashboard built from Craft components, dark theme" width="720" height="450" loading="lazy"></a>
-              <h3><a href="catalog/interfaces/showcase.html">Showcase dashboard</a></h3>
-              <p>A page with a shell: filters, metrics, a line chart, a table and a side panel</p>
-            </li>
-            <li class="sample">
-              <a href="catalog/interfaces/index.html" aria-label="Open the interface catalog" tabindex="-1"><img src="images/interface-catalog-dark.webp" alt="The interface catalog with component examples" width="720" height="450" loading="lazy"></a>
-              <h3><a href="catalog/interfaces/index.html">Interface catalog</a></h3>
+              <a href="catalog/interfaces/index.html" aria-label="Open the interface catalog" tabindex="-1"><img src="../tests/visual/baseline/interface-catalog-dark.png" alt="The interface catalog with component examples" width="720" height="450" loading="lazy"></a>
+              <h4><a href="catalog/interfaces/index.html">Interface catalog</a></h4>
               <p>Every component and state, from tokens to finished pages</p>
             </li>
             <li class="sample">
-              <a href="catalog/slides/index.html" aria-label="Open the slide catalog" tabindex="-1"><img src="images/slides-catalog-grid.webp" alt="Overview of slide layouts" width="720" height="450" loading="lazy"></a>
-              <h3><a href="catalog/slides/index.html">Slide catalog</a></h3>
+              <a href="catalog/slides/index.html" aria-label="Open the slide catalog" tabindex="-1"><img src="../tests/visual/baseline/slides-catalog-grid.png" alt="Overview of slide layouts" width="720" height="450" loading="lazy"></a>
+              <h4><a href="catalog/slides/index.html">Slide catalog</a></h4>
               <p>Every deck layout with its reveals; the arrow keys page through it</p>
             </li>
+          </ul>
+          <h3>Showcases</h3>
+          <ul class="samples">
             <li class="sample">
-              <a href="catalog/slides/case-study.html" aria-label="Open the mini deck" tabindex="-1"><img src="images/slides-case-study-cover.webp" alt="Cover of the mini deck" width="720" height="405" loading="lazy"></a>
-              <h3><a href="catalog/slides/case-study.html">Mini deck</a></h3>
-              <p>The same layouts put together as a short talk</p>
+              <a href="catalog/interfaces/showcase.html" aria-label="Open the showcase dashboard" tabindex="-1"><img src="../tests/visual/baseline/interface-showcase-dark.png" alt="A dashboard built from Craft components, dark theme" width="720" height="450" loading="lazy"></a>
+              <h4><a href="catalog/interfaces/showcase.html">Dashboard</a></h4>
+              <p>A page with a shell: filters, metrics, a line chart, a table and a side panel</p>
+            </li>
+            <li class="sample">
+              <a href="catalog/slides/case-study.html" aria-label="Open the deck on how a Craft deck gets built" tabindex="-1"><img src="../tests/visual/baseline/slides-case-study-cover.png" alt="Cover of the deck How a Craft deck gets built" width="720" height="405" loading="lazy"></a>
+              <h4><a href="catalog/slides/case-study.html">How a Craft deck gets built</a></h4>
+              <p>A talk from the outline to the check, using the reveals, counters and flows it describes</p>
+            </li>
+            <li class="sample">
+              <a href="catalog/slides/delivery-demo.html" aria-label="Open the deck Stage, phone and paper" tabindex="-1"><img src="../tests/visual/baseline/slides-delivery-demo-cover.png" alt="Cover of the deck Stage, phone and paper" width="720" height="405" loading="lazy"></a>
+              <h4><a href="catalog/slides/delivery-demo.html">Stage, phone and paper</a></h4>
+              <p>How one deck file is presented, shared by link, printed to PDF and checked</p>
             </li>
           </ul>
         </section>

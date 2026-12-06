@@ -364,6 +364,20 @@ def test_project_check_rejects_demoted_title(root: Path) -> None:
         assert all((count > 0) == broken for count in counts), f"the validator misjudged an h2 of {size} under a 24px h1: {counts}"
 
 
+def test_project_check_rejects_stuck_heading(root: Path) -> None:
+    project = root / "stuck-heading"
+    project.mkdir()
+    index = project / "index.html"
+    # The page reset .body ul outweighs .cards, so the list loses its top margin.
+    page = '''<!doctype html><html lang="en" data-theme="dark"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<style>body{margin:0}h1,h2{margin:0;font-size:24px;line-height:1.25}h1{margin-bottom:16px}.body ul{margin:0 0 12px}.cards{margin-top:16px}</style>
+<main class="body" data-craft-layout="interface"><h1>Samples</h1><h2>Catalogs</h2><ul class="cards" STYLE><li>Interface catalog</li></ul></main></html>'''
+    for style, broken in (("", True), ('style="margin-top:16px"', False)):
+        index.write_text(page.replace("STYLE", style), encoding="utf-8")
+        counts = [result["stuckCount"] for result in check_project_module.probe_all(index, "interface")]
+        assert all((count > 0) == broken for count in counts), f"the validator misjudged a heading gap ({style or 'no gap'}): {counts}"
+
+
 def test_catalog_visual_quality() -> None:
     pages = sorted((CATALOG / "interfaces").glob("*.html"))
     for page, checked in zip(pages, check_project_module.page_check(pages, "interface")):
@@ -594,6 +608,7 @@ def main() -> None:
         test_project_check_rejects_detached_page_tabs(root)
         test_project_check_finds_overlaps_below_the_fold(root)
         test_project_check_rejects_demoted_title(root)
+        test_project_check_rejects_stuck_heading(root)
         test_code_block_in_prose_has_one_frame(root)
         test_deck_keeps_no_break_space(root)
         test_dump_probe_isolated(root)
@@ -604,7 +619,7 @@ def main() -> None:
         test_catalog_visual_quality()
         test_slide_source("slides-deck", outputs["slides-deck"] / "index.html", root, 1)
         test_slide_source("slides-catalog", CATALOG / "slides" / "index.html", root, MANIFEST["surfaces"]["slides"]["catalogPages"])
-        test_slide_source("slides-case-study", CATALOG / "slides" / "case-study.html", root, 8)
+        test_slide_source("slides-case-study", CATALOG / "slides" / "case-study.html", root, 14)
         for output in outputs.values():
             run(sys.executable, ROOT / "scripts/check_project.py", output)
         print("Done: starters, public catalogs and the project validator checked in Chromium and PDF")

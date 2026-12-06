@@ -33,6 +33,7 @@ css-audit:
 smoke:
 	$(PYTHON) scripts/check_project.py catalog/interfaces --resource-root .
 	$(PYTHON) scripts/check_project.py catalog/slides --resource-root .
+	$(PYTHON) scripts/check_project.py site/index.html --resource-root .
 
 test:
 	$(MAKE) -j4 --output-sync=target $(TESTS)

@@ -12,7 +12,7 @@ Do not center a tool like a text document. Do not split the page in half just be
 
 A catalog of titles and dates stays a list of rows. Do not add cards, descriptions or tags from a reference design unless asked.
 
-Align compared values on a shared row or column. A growing feed gets the full row, not a short panel beside something else. Headings and a rule separate work areas. Backgrounds come from the ready theme, with no separate shade for each panel.
+Align compared values on a shared row or column. A growing feed gets the full row, not a short panel beside something else. Headings and a rule separate work areas. A heading owns the gap under it: set its `margin-bottom` instead of the next block's top margin, which a broader page rule such as `.page ul { margin: 0 }` may reset. `check_project.py` fails a heading with no gap under it. Backgrounds come from the ready theme, with no separate shade for each panel.
 
 ## Shell and header
 

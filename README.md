@@ -15,11 +15,18 @@ Craft is an agent skill and a design system for standalone HTML. It covers two f
 
 The repo holds the tokens, CSS, markup fragments, starters, the rules the agent reads and the scripts that create, check and release a project.
 
-Catalogs are published at <https://pavelkorolevxyz.github.io/craft/>:
+Catalogs and showcases are published at <https://pavelkorolevxyz.github.io/craft/>.
+
+Catalogs:
 
 - [interface catalog](https://pavelkorolevxyz.github.io/craft/catalog/interfaces/index.html), every component and its states;
-- [slide catalog](https://pavelkorolevxyz.github.io/craft/catalog/slides/index.html), every layout;
-- [mini deck](https://pavelkorolevxyz.github.io/craft/catalog/slides/case-study.html), the slide layouts in one short talk.
+- [slide catalog](https://pavelkorolevxyz.github.io/craft/catalog/slides/index.html), every layout.
+
+Showcases:
+
+- [dashboard](https://pavelkorolevxyz.github.io/craft/catalog/interfaces/showcase.html), a page with a shell built from the components;
+- [how a Craft deck gets built](https://pavelkorolevxyz.github.io/craft/catalog/slides/case-study.html), a talk from the outline to the check;
+- [stage, phone and paper](https://pavelkorolevxyz.github.io/craft/catalog/slides/delivery-demo.html), a talk on how one deck file is presented, shared and printed.
 
 ## Install
 

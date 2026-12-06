@@ -168,18 +168,17 @@ def check_required() -> None:
     case_study = ROOT / "catalog/slides/case-study.html"
     assert case_study.is_file() and "catalog/slides/case-study.html" in readme, "README does not link the mini deck"
     case_html = case_study.read_text(encoding="utf-8")
-    assert len(re.findall(r'<section class="slide\b', case_html)) == 8, "the mini deck must have eight source slides"
-    interface, slides = MANIFEST["surfaces"]["interface"], MANIFEST["surfaces"]["slides"]
+    assert len(re.findall(r'<section class="slide\b', case_html)) == 14, "the mini deck must have fourteen source slides"
+    slides = MANIFEST["surfaces"]["slides"]
     # Each fact sits in its own metric next to its label, so a stray matching
     # number elsewhere on the page does not pass for a stale fact.
     facts = {
-        "interface components": len(interface["components"]),
-        "interface fragments": len(interface["fragments"]),
-        "canonical slide fragments": len(slides["fragments"]),
-        "catalog pages": slides["catalogPages"],
+        "layouts to choose from": len(slides["layoutGuidance"]),
+        "layouts with a ready fragment": len(slides["fragments"]),
+        "catalog pages with examples": slides["catalogPages"],
     }
     for label, value in facts.items():
-        assert re.search(rf'>{value}</div><div class="k">{label}<|{value} {label}', case_html), f"mini deck fact is stale or missing: {value} {label}"
+        assert re.search(rf'>{value}</div><div class="k">{label}<', case_html), f"mini deck fact is stale or missing: {value} {label}"
     assert MANIFEST["version"] in case_html, f"mini deck does not show version {MANIFEST['version']}"
 
 

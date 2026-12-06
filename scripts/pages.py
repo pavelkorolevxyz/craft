@@ -11,7 +11,8 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-IMAGES = ("interface-showcase-dark.png", "interface-catalog-dark.png", "slides-catalog-grid.png", "slides-case-study-cover.png")
+IMAGES = ("interface-catalog-dark.png", "slides-catalog-grid.png", "interface-showcase-dark.png",
+          "slides-case-study-cover.png", "slides-delivery-demo-cover.png")
 # Sample cards show the shots at about 300 px, so 720 px covers a 2x screen.
 PREVIEW_WIDTH = 720
 
@@ -36,6 +37,9 @@ def build(target: Path, repository: str) -> None:
 
     # The home page lives in site/ and links to ../assets. On the site it sits at the root.
     home = (ROOT / "site/index.html").read_text(encoding="utf-8").replace('"../assets/', '"assets/')
+    # The source page shows the baseline screenshots, so it works when opened from the repo.
+    # On the site they are the WebP previews built above.
+    home = re.sub(r'"\.\./tests/visual/baseline/([\w-]+)\.png"', r'"images/\1.webp"', home)
     home = home.replace("https://github.com/OWNER/REPO", repository).replace("OWNER/REPO", repository.removeprefix("https://github.com/"))
     (target / "index.html").write_text(home, encoding="utf-8")
 
