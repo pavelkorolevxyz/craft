@@ -286,7 +286,11 @@
   function fit(element) {
     const width = element.naturalWidth || element.videoWidth;
     const height = element.naturalHeight || element.videoHeight;
-    if (width && height) element.style.setProperty('--media-ratio', String(width / height));
+    if (!width || !height) return;
+    element.style.setProperty('--media-ratio', String(width / height));
+    // The figure sizes its media column from the frame, so a narrow image
+    // does not leave a wide gap before the text.
+    element.parentElement.style.setProperty('--media-ratio', String(width / height));
   }
   slidesRoot.querySelectorAll('.frame > .media-contain').forEach((element) => {
     fit(element);

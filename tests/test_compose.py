@@ -130,7 +130,8 @@ def test_slides(root: Path) -> None:
     flow = command(project, "--fragment", "flow", "--list-placeholders")
     assert "a central position does not earn an accent" in flow.stdout
     assert "the incoming link with the next node" in flow.stdout
-    items = ("--fragment", "list", "--set", "SLIDE_TITLE=Structure", "--html", "LIST_ITEMS=<li>First</li><li>Second</li>")
+    items = ("--fragment", "list", "--set", "SLIDE_TITLE=Structure", "--set", "LIST_STYLE=bullets",
+             "--html", 'LIST_ITEMS=<li data-n="01">First</li><li data-n="02">Second</li>')
     missing = command(project, *items, success=False)
     assert "--key" in missing.stderr, "slide without a stable key was accepted"
     invalid = command(project, *items, "--key", "Structure", success=False)
@@ -144,9 +145,25 @@ def test_slides(root: Path) -> None:
     assert 'data-slide-layout="list" data-key="structure"' in html, "key not written to the source slide"
 
     # The first item may appear with the heading. The rest are revealed.
-    mixed = html.replace("<li>Second</li>", '<li class="frag">Second</li>')
+    mixed = html.replace('<li data-n="02">Second</li>', '<li class="frag" data-n="02">Second</li>')
     index.write_text(mixed, encoding="utf-8")
     run(sys.executable, CHECK_PROJECT, project)
+
+    # The style is one of two classes. Anything else would render an unstyled list.
+    style = command(project, "--fragment", "list", "--set", "SLIDE_TITLE=Points", "--set", "LIST_STYLE=numbered",
+                    "--html", "LIST_ITEMS=<li>One</li>", "--key", "points", success=False)
+    assert "expected one of bullets, plain-list" in style.stderr
+    # Point titles from the slot example keep heading levels whole right after the cover,
+    # and a nested plain list inside a numbered point needs no numbers of its own.
+    command(project, "--fragment", "list", "--set", "SLIDE_TITLE=Points", "--set", "LIST_STYLE=bullets",
+            "--html", 'LIST_ITEMS=<li data-n="01"><div><strong>Point</strong><small>Note</small>'
+                      '<ul class="plain-list"><li>Detail</li></ul></div></li>', "--key", "points")
+    run(sys.executable, CHECK_PROJECT, project)
+    unnumbered = index.read_text(encoding="utf-8").replace('<li data-n="01"><div><strong>Point', '<li><div><strong>Point')
+    index.write_text(unnumbered, encoding="utf-8")
+    failed = subprocess.run([sys.executable, str(CHECK_PROJECT), str(project)], capture_output=True, text=True)
+    assert failed.returncode != 0 and "without data-n" in failed.stdout + failed.stderr
+    index.write_text(unnumbered.replace('<li><div><strong>Point', '<li data-n="01"><div><strong>Point'), encoding="utf-8")
 
     # A dependency from a nested format folder goes to the same subfolder, not the project root.
     values = ["--set", "SLIDE_TITLE=Code", "--set", "CODE_LANGUAGE=python", "--set", "HIGHLIGHT_LINES=1",
@@ -154,6 +171,22 @@ def test_slides(root: Path) -> None:
     command(project, "--fragment", "code", *values, "--key", "code")
     assert not (project / "highlight.min.js").exists(), "highlighting was copied to the project root"
     assert index.read_text(encoding="utf-8").count("highlight.min.js") == 1
+
+    # An optional note left out leaves no empty element. A statement has no note at all.
+    figure = command(project, "--fragment", "figure", "--set", "SLIDE_TITLE=Result", "--html", "MEDIA=<p>Image</p>",
+                     "--set", "FINDING=Look here", "--key", "result", "--dry-run")
+    assert "type-note" not in figure.stdout and "{{" not in figure.stdout
+    sourced = command(project, "--fragment", "figure", "--set", "SLIDE_TITLE=Result", "--html", "MEDIA=<p>Image</p>",
+                      "--set", "FINDING=Look here", "--set", "SOURCE=Vendor report", "--key", "result", "--dry-run")
+    assert '<p class="type-note">Vendor report</p>' in sourced.stdout
+    claim = command(project, "--fragment", "statement", "--set", "STATEMENT=One point", "--key", "claim", "--dry-run")
+    assert "type-note" not in claim.stdout
+    extra = command(project, "--fragment", "statement", "--set", "STATEMENT=One point", "--set", "QUALIFIER=Detail",
+                    "--key", "claim", success=False)
+    assert "unknown placeholders" in extra.stderr
+    empty_html = command(project, "--fragment", "figure", "--set", "SLIDE_TITLE=Result", "--html", "MEDIA=<p>Image</p>",
+                         "--set", "FINDING=Look here", "--html", "SOURCE=", "--key", "result", "--dry-run", success=False)
+    assert "with --set" in empty_html.stderr
 
 
 def test_cover(root: Path) -> None:

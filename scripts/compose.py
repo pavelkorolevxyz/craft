@@ -48,9 +48,16 @@ def parse_assignments(values: list[str], option: str) -> dict[str, str]:
     return result
 
 
-def validate_value(name: str, kind: str, value: str) -> str:
+def validate_value(name: str, kind, value: str) -> str:
+    if isinstance(kind, list):
+        # A fixed set of class or mode names: anything else would render unstyled.
+        if value not in kind:
+            raise ComposeError(f"{name}: expected one of {', '.join(kind)}")
+        return value
     if kind == "html":
         return value
+    if kind == "note":
+        kind = "text"
     if kind == "id" and not re.fullmatch(r"[A-Za-z][A-Za-z0-9_.:-]*", value):
         raise ComposeError(f"{name}: invalid HTML id")
     if kind == "number":
@@ -141,7 +148,7 @@ def compose(index: Path, fragment_id: str, text_values: dict[str, str], html_val
         available = ", ".join(fragments)
         raise ComposeError(f"unknown fragment {fragment_id} for {surface_id}. Available: {available}")
     fragment = fragments[fragment_id]
-    kinds: dict[str, str] = fragment["placeholders"]
+    kinds: dict[str, str | list[str]] = fragment["placeholders"]
 
     supplied: dict[str, tuple[str, str]] = {}
     for name, value in text_values.items():
@@ -159,7 +166,7 @@ def compose(index: Path, fragment_id: str, text_values: dict[str, str], html_val
         supplied[name] = ("html", source.read_text(encoding="utf-8"))
 
     unknown = set(supplied) - set(kinds)
-    missing = set(kinds) - set(supplied)
+    missing = {name for name, kind in kinds.items() if kind != "note"} - set(supplied)
     if unknown:
         raise ComposeError(f"unknown placeholders: {', '.join(sorted(unknown))}")
     if missing:
@@ -168,11 +175,15 @@ def compose(index: Path, fragment_id: str, text_values: dict[str, str], html_val
     rendered = (ROOT / fragment["path"]).read_text(encoding="utf-8")
     ids: list[str] = []
     for name, kind in kinds.items():
-        mode, value = supplied[name]
+        mode, value = supplied.get(name, ("set", ""))
         if kind == "html" and mode != "html":
             raise ComposeError(f"{name}: pass HTML with --html or --html-file")
         if kind != "html" and mode != "set":
             raise ComposeError(f"{name}: pass type {kind} with --set")
+        if kind == "note" and not value.strip():
+            # An optional note left out takes its element with it, so no empty line is left on the slide.
+            rendered = re.sub(rf"<(\w+)[^>]*>\{{\{{{name}\}}\}}</\1>", "", rendered)
+            continue
         rendered = rendered.replace(f"{{{{{name}}}}}", validate_value(name, kind, value))
         if kind == "id":
             ids.append(value)
@@ -247,7 +258,8 @@ def main() -> None:
             for name, kind in fragment["placeholders"].items():
                 note = guidance.get("slots", {}).get(name) if guidance else None
                 suffix = f". {note}" if note else ""
-                print(f"  {name}: {kind}{suffix}")
+                shown = " | ".join(kind) if isinstance(kind, list) else kind
+                print(f"  {name}: {shown}{suffix}")
             if guidance and guidance["alternatives"]:
                 print("Alternatives:")
                 for item, reason in guidance["alternatives"].items():

@@ -101,8 +101,8 @@ const PAGE_LIB = String.raw`(() => {
   const overlapArea = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
 
   const stop = (slide) => slide.parentElement;
-  // The visible part under an ancestor's clip-path: inset(). The curtain and
-  // similar compositions stack frames and uncover them by clipping.
+  // The visible part under an ancestor's clip-path: inset(). Some
+  // compositions stack frames and uncover them by clipping.
   function clipPathed(el, boundary, rect) {
     for (let node = el; node && node !== boundary; node = node.parentElement) {
       const value = getComputedStyle(node).clipPath;

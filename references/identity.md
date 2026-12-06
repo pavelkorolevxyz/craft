@@ -13,7 +13,7 @@ Shared rules for every format. The chosen format sets sizes and interaction.
 - A border has four sides. A divider has one. Never draw a shared edge twice.
 - Do not add decorative gradients, glow, glass, shadows, rounded panels, repeated cards with icons or terminal styling. The theme already defines the technical layers of background paint. Do not rewrite them to meet this rule.
 - Do not set labels in caps with letter spacing.
-- Motion explains: a value growing, parts appearing, an object's path, a command being typed. Do not animate decorative loops or page transitions. Motion follows the format's policy: `data-motion` on slides, `prefers-reduced-motion` in interfaces.
+- Motion explains: a value growing, parts appearing, an object's path, a command being typed. A change of state shows as motion from the old state to the new one, not as a swap. Do not animate decorative loops or page transitions. Motion follows the format's policy: `data-motion` on slides, `prefers-reduced-motion` in interfaces.
 
 ## Tokens
 

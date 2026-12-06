@@ -29,7 +29,7 @@ Shared limits on color, fonts and motion are in [identity](../identity.md). Loca
 |---|---|
 | `.type-hero` | The dominant claim |
 | `.type-title`, `.type-heading` | Main and local headings |
-| `.type-lede`, `.type-note` | A large explanation, a source or a caveat |
+| `.type-lede`, `.type-note` | A large explanation; a source or a caveat only when the audience needs it, see [selection](selection.md) |
 | `.type-metric` | A number that proves the claim |
 | `.slide-title`, `.content-block` | Slide title, a local heading with an explanation |
 | `.stack`, `.cluster`, `.columns` | Vertical group, row, columns |
@@ -52,7 +52,7 @@ Reuse the roles. Do not invent a new font size and caption style for each layout
 | `.steps` | Numbered actions without a time axis |
 | `.timeline` | Dated events or periods; `.is-current` means the real current state, not a position in order |
 | `.flow` | Equal rectangular nodes with one centered line; a link fills the gap and its arrowhead touches the node edge |
-| `.s-visual-compare` | Two comparable images, captions on top, a shared scale |
+| `.s-visual-compare` | Two comparable images, captions on top, a shared scale. As in every comparison, the right side sits on the accent fill |
 | `.wipe` | A wipe: `.wipe-before` and `.wipe-after` in one area, `.wipe-label` on top, the edge moves to `--wipe` |
 | `.code` | Readable source with the argument's lines highlighted |
 | `.code-run` | A typed command: `data-run-commands` lines are typed, output appears line by line |

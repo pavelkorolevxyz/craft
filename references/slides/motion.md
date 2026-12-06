@@ -14,6 +14,10 @@ The deck sets motion with one policy, `<html data-motion>`:
 
 Motion belongs to the forward step: `[data-reveal] .block { animation }` sets only the start frame with `from`. The base state is the final frame, so static mode, print and going back show the content, not an empty start. An animation does not change pages. Mark an element that must leave after entering with `data-exit="intended"`.
 
+## State changes
+
+When a step changes the state of something on the slide, show the change, not a swap: an arc grows to the new value, a number counts, a mask slides. Run the values from the old state to the new one through the subject's own drawing code, see [a demo from existing markup](media.md). The new state is the final frame.
+
 ## Authored motion
 
 Shared components keep their own curves. These rules are for motion a deck adds in its own CSS to parts it draws on a step: a line, a path, a shape, a diagram mark. They do not allow decorative loops, see [identity](../identity.md).

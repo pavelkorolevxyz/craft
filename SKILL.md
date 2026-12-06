@@ -16,7 +16,7 @@ Before HTML, read the [talk outline](references/slides/narrative.md) and [choosi
 By content:
 - numeric chart: [charts](references/slides/charts.md);
 - animation, number counter: [motion and numbers](references/slides/motion.md);
-- video, screen recording, photo: [video and images](references/slides/media.md);
+- video, screen recording, photo, or a demo from a subject that already has its own markup: [video and images](references/slides/media.md);
 - source code: [code on a slide](references/slides/code.md);
 - a URL shown on screen: [QR code](references/slides/qr.md);
 - feedback on the deck or handing it to the organizer: [edits and release](references/slides/review.md).

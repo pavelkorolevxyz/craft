@@ -444,7 +444,6 @@
   let current = pageFromHash();
   let previous = null;
   let revealed = [];
-  let leavingTimer = 0;
   let hideHelpAfterPageInput = false;
 
   function render(scroll = false) {
@@ -485,17 +484,6 @@
       const duration = Number(element.dataset.countDuration);
       return Number.isFinite(duration) && duration >= 0 ? Math.min(duration, 10_000) : 900;
     }))}ms`);
-
-    // The page we left stays marked for a moment on a forward move to
-    // another slide. The theme may keep it on screen under a transition,
-    // such as the curtain before a chapter divider.
-    slides.forEach((slide) => slide.removeAttribute('data-leaving'));
-    clearTimeout(leavingTimer);
-    if (forward && slides[from] && slides[from].dataset.source !== page.dataset.source) {
-      const leaving = slides[from];
-      leaving.setAttribute('data-leaving', '');
-      leavingTimer = setTimeout(() => leaving.removeAttribute('data-leaving'), 1200);
-    }
 
     if (helpPageInput) helpPageInput.value = pad(current + 1);
     if (helpPageTotal) helpPageTotal.textContent = `/ ${total}`;
@@ -679,7 +667,7 @@
   function updateHelpReveal(clientX, clientY) {
     if (!helpRevealZone || !helpPanel?.hidden) return;
     const inZone = clientX >= window.innerWidth - 112
-      && clientY <= 96;
+      && clientY >= window.innerHeight - 96;
     helpRevealZone.classList.toggle('is-active', inZone);
   }
 
@@ -835,8 +823,20 @@
     // Links, controls and text selection keep their own behavior.
     const selection = window.getSelection();
     if (selection && !selection.isCollapsed) return;
-    if (!event.target.closest('a, button, input, select, textarea')) go(1);
+    if (event.target.closest('a, button, input, select, textarea')) return;
+    // A tap works as in a reader app: the left third goes back, the right
+    // third forward, the middle shows and hides the panel.
+    if (lastPointerType === 'touch' || lastPointerType === 'pen') {
+      const third = event.clientX / window.innerWidth;
+      if (third < 1 / 3) go(-1);
+      else if (third > 2 / 3) go(1);
+      else toggleHelp();
+      return;
+    }
+    go(1);
   });
+  let lastPointerType = 'mouse';
+  addEventListener('pointerdown', (event) => { lastPointerType = event.pointerType; }, { capture: true });
 
   // Some clickers show up as a mouse with side buttons.
   // Button 3 is back, button 4 is forward.

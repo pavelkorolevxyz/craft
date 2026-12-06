@@ -126,7 +126,6 @@ def main() -> None:
             slides,
             "--fragment", "statement",
             "--set", "STATEMENT=Main point",
-            "--set", "QUALIFIER=Detail",
             "--key", "thesis",
         )
         execute(root, sys.executable, scripts / "check_project.py", slides)

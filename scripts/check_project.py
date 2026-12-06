@@ -136,6 +136,33 @@ MOTION_QUERY = re.compile(r"prefers-reduced-motion")
 MECHANICS = {"deck.js", "media.js"}
 
 
+class _BulletItems(HTMLParser):
+    """Counts the direct items of a .bullets list that have no data-n. Nested lists keep their own rule."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.lists: list[bool] = []
+        self.missing = 0
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        values = dict(attrs)
+        if tag in ("ul", "ol"):
+            self.lists.append("bullets" in (values.get("class") or "").split())
+        elif tag == "li" and self.lists and self.lists[-1] and "data-n" not in values:
+            self.missing += 1
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in ("ul", "ol") and self.lists:
+            self.lists.pop()
+
+
+def unnumbered_bullets(markup: str) -> int:
+    parser = _BulletItems()
+    parser.feed(markup)
+    parser.close()
+    return parser.missing
+
+
 def check_slide_sources(root: Path, index: Path, files: list[Path]) -> None:
     """Deck rules that show in the source before any browser runs."""
     for path in files:
@@ -157,6 +184,10 @@ def check_slide_sources(root: Path, index: Path, files: list[Path]) -> None:
     english = not lang or not lang.group(1) or lang.group(1).lower().startswith("en")
     for body in SLIDE_SECTION.findall(document):
         visible = CODE_BLOCK.sub("", body)
+        assert not unnumbered_bullets(visible), (
+            "a .bullets item without data-n leaves an empty number column. "
+            "Number the items for a spoken order, or use .plain-list for equal points"
+        )
         assert not re.search(r"<br\s*/?>", visible, re.I), (
             "manual <br> inside a slide: let the browser wrap lines, or text-wrap produces ragged lines. "
             "Use code lines or separate list items instead of breaks"

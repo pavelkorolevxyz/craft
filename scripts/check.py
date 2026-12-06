@@ -387,7 +387,8 @@ def check_accessibility_contract() -> None:
     slide_base = (ASSETS / "slides/base.css").read_text(encoding="utf-8")
     assert "--control-size: 2.5rem" in slide_base and "width: 2.5rem; height: 2.5rem" in slide_base, "deck control targets are smaller than 40 px"
     assert "@media (hover: none), (pointer: coarse)" in slide_base, "no touch mode for deck controls"
-    assert ".help-reveal { opacity: 1; pointer-events: auto; }" in slide_base, "the deck control button is hidden on touch screens"
+    slide_mechanics = (ASSETS / "slides/deck.js").read_text(encoding="utf-8")
+    assert "else toggleHelp();" in slide_mechanics, "a tap in the middle of a touch screen does not open the deck controls"
 
 
 def check_spacing_scale() -> None:
@@ -402,7 +403,7 @@ def check_spacing_scale() -> None:
 
 
 def check_fragment_manifest() -> None:
-    allowed_kinds = {"text", "html", "id", "number", "token"}
+    allowed_kinds = {"text", "html", "id", "number", "token", "note"}
     for surface_id, surface in MANIFEST["surfaces"].items():
         target = surface.get("fragmentTarget")
         assert isinstance(target, str) and target, f"no fragmentTarget for {surface_id}"
@@ -416,9 +417,16 @@ def check_fragment_manifest() -> None:
             assert isinstance(fragment["purpose"], str) and fragment["purpose"].strip(), f"no purpose for {fragment['id']}"
             placeholders = fragment["placeholders"]
             assert isinstance(placeholders, dict) and placeholders, f"no placeholders described for {fragment['id']}"
-            assert set(placeholders.values()) <= allowed_kinds, f"unknown placeholder kind in {fragment['id']}"
+            for kind in placeholders.values():
+                if isinstance(kind, list):
+                    assert kind and all(isinstance(v, str) and re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", v) for v in kind), f"a choice placeholder in {fragment['id']} needs safe names"
+                else:
+                    assert kind in allowed_kinds, f"unknown placeholder kind in {fragment['id']}"
             actual = set(re.findall(r"\{\{([A-Z][A-Z0-9_]*)\}\}", path.read_text(encoding="utf-8")))
             assert actual == set(placeholders), f"placeholder metadata does not match {fragment['path']}"
+            for name, kind in placeholders.items():
+                if kind == "note":
+                    assert re.search(rf"<(\w+)[^>]*>\{{\{{{name}\}}\}}</\1>", path.read_text(encoding="utf-8")), f"optional note {name} must fill its own element in {fragment['path']}"
             for dependency in fragment["dependencies"]:
                 assert (ROOT / dependency).is_file(), f"dependency {dependency} not found for {fragment['id']}"
             if surface_id == "slides":
