@@ -268,9 +268,25 @@ process.exit(0);
     assert [item["steps"] for item in mapped if item["key"] == "shot"] == [2, 2, 2], "a void .frag was not counted"
 
 
+def test_audit_reads_classes(root: Path) -> None:
+    """The CSS audit counts .name and class="..." in the docs, not file names, hosts or bare backticked words."""
+    from audit_css import read_classes
+
+    doc = root / "audit.md"
+    doc.write_text(
+        "Open `index.html`, load deck.js from unpkg.com or ./media.js. A `table` on the `cover`.\n"
+        'Use `.bar-list` and <div class="tag tag--ok">, or .plain-list in a selector.\n',
+        encoding="utf-8",
+    )
+    names = read_classes([doc])
+    assert names == {"bar-list", "tag", "tag--ok", "plain-list"}, f"the audit read the wrong classes: {sorted(names)}"
+    print("✓ the CSS audit ignores file names, hosts and bare words")
+
+
 def main() -> None:
     with tempfile.TemporaryDirectory(prefix="craft-compose-") as directory:
         root = Path(directory)
+        test_audit_reads_classes(root)
         test_interface(root)
         test_slides(root)
         test_cover(root)

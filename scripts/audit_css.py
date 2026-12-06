@@ -38,10 +38,12 @@ def read_all(paths: list[Path]) -> set[str]:
 
 # In the docs a word in the prose is not a class. A plain word such as
 # "cluster" or "handle" counts only where it is written as a class: .name in a
-# selector, a token of class="...", or a whole `name` in backticks.
-DOTTED = re.compile(r"\.(-?[_a-zA-Z][\w-]*)(?![\w-])")
+# selector or a token of class="...". A bare `name` in backticks does not
+# count, since `table` or `cover` is often a tag or a value. The dot must not
+# follow a word character or a slash, so index.html, deck.js and unpkg.com
+# name no class.
+DOTTED = re.compile(r"(?<![\w/])\.(-?[_a-zA-Z][\w-]*)(?![\w-])")
 CLASS_ATTRIBUTE = re.compile(r"""\bclass=(?:"([^"]*)"|'([^']*)')""")
-CODE_SPAN = re.compile(r"`([^`\n]+)`")
 
 
 def read_classes(paths: list[Path]) -> set[str]:
@@ -54,7 +56,6 @@ def read_classes(paths: list[Path]) -> set[str]:
         names.update(DOTTED.findall(text))
         for double, single in CLASS_ATTRIBUTE.findall(text):
             names.update((double or single).split())
-        names.update(span.strip() for span in CODE_SPAN.findall(text) if TOKEN.fullmatch(span.strip()))
     return names
 
 

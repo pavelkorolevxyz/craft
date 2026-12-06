@@ -2053,7 +2053,17 @@
       "cdn.jsdelivr.net",
       "unpkg.com"
     ],
-    "versionPattern": "@v?\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z.-]+)?(?:/|$)"
+    "versionPattern": "v?\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z.-]+)?",
+    "pinnedPaths": {
+      "unpkg.com": [
+        "^/(?:@[^/@,]+/)?[^/@,]+@{version}(?:/|$)"
+      ],
+      "cdn.jsdelivr.net": [
+        "^/npm/(?:@[^/@,]+/)?[^/@,]+@{version}(?:/|$)",
+        "^/gh/[^/@,]+/[^/@,]+@(?:{version}|[0-9a-f]{7,40})(?:/|$)",
+        "^/combine/(?:npm/(?:@[^/@,]+/)?[^/@,]+@{version}|gh/[^/@,]+/[^/@,]+@(?:{version}|[0-9a-f]{7,40}))(?:/[^,]*)?(?:,(?:npm/(?:@[^/@,]+/)?[^/@,]+@{version}|gh/[^/@,]+/[^/@,]+@(?:{version}|[0-9a-f]{7,40}))(?:/[^,]*)?)*$"
+      ]
+    }
   },
   "dynamicCssClasses": [
     "chart-row",
