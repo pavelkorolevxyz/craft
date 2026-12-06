@@ -37,7 +37,6 @@
 
   const pages = [...slidesRoot.querySelectorAll(':scope > .slide')];
   const videos = [...slidesRoot.querySelectorAll('video')];
-  const images = [...slidesRoot.querySelectorAll('img')];
 
   const number = (value, fallback) => {
     const parsed = Number(value);
@@ -314,9 +313,10 @@
   videos.forEach((video) => {
     if (Math.abs(indexOf(video) - initial) > videoRadius) video.preload = 'none';
   });
-  images.forEach((image) => {
-    if (Math.abs(indexOf(image) - initial) > imageRadius && !image.hasAttribute('loading')) image.loading = 'lazy';
-  });
+  // Images are not touched here. By the time this script runs the parser
+  // has already requested every <img>, so setting loading="lazy" now saves
+  // nothing. Distant images carry loading="lazy" in the markup, and
+  // prewarm() switches the ones near the open page to eager.
 
   addEventListener('craft-slidechange', (event) => {
     const page = event.detail.slide;

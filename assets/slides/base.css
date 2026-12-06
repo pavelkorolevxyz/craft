@@ -12,7 +12,8 @@ html, body {
   height: 100%;
   margin: 0;
   -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
+  /* auto, not optimizeLegibility: the same pixels here, and PDF export is faster. */
+  text-rendering: auto;
 }
 
 body {
@@ -175,6 +176,17 @@ body {
   outline-offset: 3px;
 }
 .deck[data-mode="grid"] .slide { width: 100%; }
+/* A tile off screen is not laid out. Opening the grid of a 70-page deck
+   otherwise lays out every page at once. The tile size does not depend
+   on its content: the width comes from the grid or the strip and the
+   height from aspect-ratio, so columns and scroll height stay the same.
+   The intrinsic size is only a 16:9 fallback, and auto keeps the last
+   real size after a tile has been on screen. */
+.deck[data-mode="grid"] .slide,
+.deck[data-mode="strip"] .slide {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px auto 180px;
+}
 /* Hover is off during keyboard navigation. The overview scrolls under a
    still cursor, and hover would otherwise flash on the tiles that pass
    under it. It looks as if the selection jumps to another slide before
@@ -504,6 +516,8 @@ body {
     max-width: none;
     aspect-ratio: 16 / 9;
     flex: none !important;
+    /* Printing from the overview must not skip tiles that were off screen. */
+    content-visibility: visible !important;
     break-after: page;
     break-inside: avoid;
     page-break-after: always;
