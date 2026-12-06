@@ -32,9 +32,11 @@
     .docs-body .code-block { margin-block: var(--space-3) var(--space-4); }
     /* A heading owns the gap under it. The block below may lose its own top margin to .docs-body ul. */
     .docs-body h3 { margin: var(--space-6) 0 var(--space-3); }
-    .samples { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--space-5); padding: 0; list-style: none; }
+    /* auto-fill keeps empty tracks, so both groups get the same column width. */
+    .samples { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: var(--space-5); padding: 0; list-style: none; }
     .sample { display: grid; align-content: start; gap: var(--space-2); }
-    .sample img { display: block; width: 100%; height: auto; border: 1px solid var(--craft-line); }
+    /* Page shots are 16:10 and deck shots 16:9. Every preview shows the top of its shot at 16:9. */
+    .sample img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; object-position: top; border: 1px solid var(--craft-line); }
     .sample h4 { margin: var(--space-2) 0 0; }
     .sample h4 a { display: inline-block; padding-block: var(--space-1); }
     .sample p { margin: 0; color: var(--muted); }
@@ -162,12 +164,12 @@ Add a summary block to my site, Craft styles only: …</code></pre>
           <h3>Catalogs</h3>
           <ul class="samples">
             <li class="sample">
-              <a href="catalog/interfaces/index.html" aria-label="Open the interface catalog" tabindex="-1"><img src="../tests/visual/baseline/interface-catalog-dark.png" alt="The interface catalog with component examples" width="720" height="450" loading="lazy"></a>
+              <a href="catalog/interfaces/index.html" aria-label="Open the interface catalog" tabindex="-1"><img src="../tests/visual/baseline/interface-catalog-dark.png" alt="The interface catalog with component examples" width="720" height="405" loading="lazy"></a>
               <h4><a href="catalog/interfaces/index.html">Interface catalog</a></h4>
               <p>Every component and state, from tokens to finished pages</p>
             </li>
             <li class="sample">
-              <a href="catalog/slides/index.html" aria-label="Open the slide catalog" tabindex="-1"><img src="../tests/visual/baseline/slides-catalog-grid.png" alt="Overview of slide layouts" width="720" height="450" loading="lazy"></a>
+              <a href="catalog/slides/index.html" aria-label="Open the slide catalog" tabindex="-1"><img src="../tests/visual/baseline/slides-catalog-grid.png" alt="Overview of slide layouts" width="720" height="405" loading="lazy"></a>
               <h4><a href="catalog/slides/index.html">Slide catalog</a></h4>
               <p>Every deck layout with its reveals; the arrow keys page through it</p>
             </li>
@@ -175,7 +177,7 @@ Add a summary block to my site, Craft styles only: …</code></pre>
           <h3>Showcases</h3>
           <ul class="samples">
             <li class="sample">
-              <a href="catalog/interfaces/showcase.html" aria-label="Open the showcase dashboard" tabindex="-1"><img src="../tests/visual/baseline/interface-showcase-dark.png" alt="A dashboard built from Craft components, dark theme" width="720" height="450" loading="lazy"></a>
+              <a href="catalog/interfaces/showcase.html" aria-label="Open the showcase dashboard" tabindex="-1"><img src="../tests/visual/baseline/interface-showcase-dark.png" alt="A dashboard built from Craft components, dark theme" width="720" height="405" loading="lazy"></a>
               <h4><a href="catalog/interfaces/showcase.html">Dashboard</a></h4>
               <p>A page with a shell: filters, metrics, a line chart, a table and a side panel</p>
             </li>
