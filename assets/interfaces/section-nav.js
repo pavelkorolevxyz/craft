@@ -6,6 +6,15 @@
       .filter((pair) => pair.section);
     if (!pairs.length) return;
 
+    // scroll-margin-top changes only with the layout, for example when a
+    // media query pins the header. Read it once and again on resize, not
+    // on every scroll frame.
+    let margins = [];
+    const readMargins = () => {
+      margins = pairs.map((pair) => Number.parseFloat(getComputedStyle(pair.section).scrollMarginTop) || 0);
+    };
+    readMargins();
+
     let currentId;
     let scheduled = false;
     let navigationTarget = null;
@@ -59,9 +68,8 @@
       // moves down by that much, below the header.
       const line = Math.min(180, innerHeight * 0.3);
       let current = pairs[0].section;
-      for (const pair of pairs) {
-        const pinned = Number.parseFloat(getComputedStyle(pair.section).scrollMarginTop) || 0;
-        if (pair.section.getBoundingClientRect().top - pinned <= line) current = pair.section;
+      for (const [index, pair] of pairs.entries()) {
+        if (pair.section.getBoundingClientRect().top - margins[index] <= line) current = pair.section;
         else break;
       }
       setCurrent(current.id);
@@ -93,6 +101,7 @@
     }
     addEventListener('scroll', scheduleUpdate, { passive: true });
     addEventListener('resize', () => {
+      readMargins();
       const currentLink = pairs.find((pair) => pair.section.id === currentId)?.link;
       if (currentLink) placeMarker(currentLink);
       scheduleUpdate();

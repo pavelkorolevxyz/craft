@@ -95,10 +95,10 @@ def cover_slide() -> str:
 
 def scaffold_slides(target: Path, title: str, lang: str, delivery: str, author: str | None) -> None:
     copy_shared(target, "favicon-slides.svg", delivery)
-    for name in ("base.css", "theme.css", "deck.js", "media.js", "code-highlight.js", "code-source.js"):
+    # Highlighting is not copied here. compose.py adds it with the code fragment.
+    for name in ("base.css", "theme.css", "deck.js", "media.js"):
         output_name = "slides.css" if name == "theme.css" else name
         shutil.copy2(SLIDES / name, target / output_name)
-    shutil.copytree(SLIDES / "vendor", target / "vendor", dirs_exist_ok=True)
 
     html = (SLIDES / "starter/index.html").read_text(encoding="utf-8")
     replacements = {
@@ -106,8 +106,6 @@ def scaffold_slides(target: Path, title: str, lang: str, delivery: str, author: 
         'href="../../shared/tokens.css"': 'href="tokens.css"',
         'href="../base.css"': 'href="base.css"',
         'href="../theme.css"': 'href="slides.css"',
-        'src="../vendor/highlight.min.js"': 'src="vendor/highlight.min.js"',
-        'src="../code-highlight.js"': 'src="code-highlight.js"',
         'src="../deck.js"': 'src="deck.js"',
         'src="../media.js"': 'src="media.js"',
     }
