@@ -1,6 +1,6 @@
 # Deck build and mechanics
 
-Layout and reveal choices live in the [selection rules](selection.md), styling in the [visual language](design-language.md). Setup, `compose.py` and the check order are in the [workflow](../workflow.md).
+Layout and reveal choices live in the [selection rules](selection.md), styling in the [visual language](design-language.md). Setup, `compose.py`, the check order and the order of edits from feedback are in the [workflow](../workflow.md).
 
 ## Source slide
 
@@ -8,19 +8,17 @@ Live examples: `catalog/slides/index.html` and `case-study.html`. Do not copy th
 
 One slide is one `<section class="slide" data-slide-layout="..." data-key="...">`. Leave `<p class="slide-number"></p>` empty, the mechanics fill in the number. The deck's first heading is an `h1`. Other slides may use `.slide-title`.
 
-Start a standard slide with `compose.py --key`, not markup from memory. The check matches each layout against its traits in `layoutGuidance.signature`: an end slide without `.s-end`, a resource without `.qr-link` or a list without `.bullets` or `.plain-list` fails. If no layout solves the task, mark the slide `data-composition="local"` and give the reason in `data-local-reason`. Set `data-slide-layout` to the closest layout. Do not add kickers or navigation labels to the number, the top left title, dividers, the cover or the end: the check compares chrome positions across all pages of one layout.
+Start a standard slide with `compose.py --key`, not markup from memory. These layouts have guidance but no fragment: `context`, `metrics`, `quote`, `resource`, `steps`, `timeline`, `visual-comparison`. Their `--list-placeholders` names the catalog example to copy. The check matches each layout against its traits in `layoutGuidance.signature`, so a list without `.bullets` or `.plain-list` fails. If no layout solves the task, mark the slide `data-composition="local"` and give the reason in `data-local-reason`. Set `data-slide-layout` to the closest layout. Do not add kickers or navigation labels to the number, the top left title, dividers, the cover or the end: the check compares chrome positions across all pages of one layout.
 
 ## Key, not number
 
-`data-key` is the permanent address of a source slide, made of lowercase Latin letters, digits and hyphens. Page numbers change when slides move. Keys do not. `#key` opens the slide's first state, `#key/2` the second reveal, `#12` the twelfth page.
+`data-key` is the permanent address of a source slide, made of lowercase Latin letters, digits and hyphens, never digits alone: `#12` opens the twelfth page. Page numbers change when slides move. Keys do not. `#key` opens the slide's first state, `#key/2` the second reveal.
 
 Before editing by number, resolve it to a key:
 
 ```bash
 python3 scripts/deck_map.py <deck> 19 20
 ```
-
-The order of edits from feedback is in the [workflow](../workflow.md).
 
 ## Status
 
@@ -48,7 +46,7 @@ Shown content stays in place. Mark an intended layout change between steps with 
 
 ## Controls and accessibility
 
-Arrow keys and space change pages. On a touch screen a tap on the left third goes back, on the right third forward, in the middle shows or hides the control panel. `G` toggles the grid, `L` the strip, `F` full screen, `T` the theme, `M` motion, `H` the control panel. The browser remembers the theme.
+Arrow keys and space change pages. On a touch screen a tap on the left third goes back, on the right third forward, in the middle shows or hides the control panel. `G` toggles the grid, `L` the strip, `F` full screen, `T` the theme, `M` motion, `H` the control panel.
 
 A slide's accessible name comes from its first `h1`, `h2`, `h3` or `.slide-title`. A table needs a slide title and a `caption`. The mechanics link them with `aria-labelledby`.
 

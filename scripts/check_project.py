@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import html
 import json
 import re
 import subprocess
@@ -11,7 +12,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from lib import ROOT, node, run
+from lib import MANIFEST, ROOT, node, run
 
 PLACEHOLDER = re.compile(r"\{\{[A-Z][A-Z0-9_]*\}\}")
 CSS_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
@@ -23,7 +24,13 @@ WEB_DELIVERY = re.compile(r"<html\b[^>]*\bdata-craft-delivery=\"web\"")
 CATALOG_MARKUP = re.compile(r"\bdata-(?:catalog-example|component-doc|preview-code)\b")
 CSS_CLASS = re.compile(r"\.(-?[_a-zA-Z][\w-]*)")
 CRAFT_CSS = {"tokens.css", "theme.css", "base.css", "slides.css"}
-ALLOWED_HOSTS = {"fonts.googleapis.com", "fonts.gstatic.com", "cdn.jsdelivr.net", "unpkg.com"}
+# One definition for web delivery, shared with deck_probe.mjs: the hosts an
+# https asset may come from, and the package CDNs that need a pinned version.
+DELIVERY = MANIFEST["delivery"]
+ALLOWED_HOSTS = set(DELIVERY["allowedHosts"])
+PINNED_HOSTS = set(DELIVERY["pinnedHosts"])
+PINNED_VERSION = re.compile(DELIVERY["versionPattern"])
+VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 
 
 class ProjectParser(HTMLParser):
@@ -36,17 +43,31 @@ class ProjectParser(HTMLParser):
         self.classes: set[str] = set()
         self.styles: list[str] = []
         self.in_style = False
+        self.slide_keys: list[str] = []
+        # The opening tag of each <video>, as attributes. Comments never reach the parser's tags.
+        self.videos: list[dict[str, str | None]] = []
+        # Each .qr block: whether it holds <img> or <use>, and the paints of its modules.
+        self.qr_blocks: list[dict] = []
+        self.qr_depth: int | None = None
+        self.depth = 0
+        self.in_qr_style = False
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         values = dict(attrs)
-        self.classes.update((values.get("class") or "").split())
+        classes = (values.get("class") or "").split()
+        self.classes.update(classes)
         self.in_style = tag == "style"
         if tag == "h1":
             self.h1_count += 1
         if values.get("data-craft-layout") == "interface":
             self.interface = True
-        if tag == "section" and "slide" in (values.get("class") or "").split():
+        if tag == "section" and "slide" in classes:
             self.slides = True
+            if values.get("data-key") is not None:
+                self.slide_keys.append(values["data-key"] or "")
+        if tag == "video":
+            self.videos.append(values)
+        self.track_qr(tag, classes, values)
         if tag == "link" and values.get("href"):
             self.assets.append(values["href"] or "")
         if tag in {"script", "img", "source", "video", "audio", "track", "iframe", "embed"} and values.get("src"):
@@ -64,13 +85,38 @@ class ProjectParser(HTMLParser):
         if values.get("style"):
             self.assets.extend(css_references(values["style"] or ""))
 
+    def track_qr(self, tag: str, classes: list[str], values: dict[str, str | None]) -> None:
+        if self.qr_depth is not None:
+            block = self.qr_blocks[-1]
+            block["img"] |= tag == "img"
+            block["use"] |= tag == "use"
+            for name in ("fill", "stroke"):
+                if values.get(name):
+                    block["paints"].append(values[name].strip())
+            block["paints"].extend(css_paints(values.get("style") or ""))
+            self.in_qr_style = tag == "style"
+        if tag in VOID_TAGS:
+            return
+        self.depth += 1
+        if self.qr_depth is None and "qr" in classes:
+            self.qr_depth = self.depth
+            self.qr_blocks.append({"img": False, "use": False, "paints": []})
+
     def handle_endtag(self, tag: str) -> None:
         if tag == "style":
             self.in_style = False
+            self.in_qr_style = False
+        if tag in VOID_TAGS:
+            return
+        if self.qr_depth == self.depth:
+            self.qr_depth = None
+        self.depth -= 1
 
     def handle_data(self, data: str) -> None:
         if self.in_style:
             self.styles.append(data)
+        if self.in_qr_style and self.qr_depth is not None:
+            self.qr_blocks[-1]["paints"].extend(css_paints(data))
 
 
 def project_index(path: Path) -> Path:
@@ -96,6 +142,10 @@ def validate_reference(root: Path, base: Path, value: str, origin: Path, web: bo
         allowed = web and parsed.scheme == "https" and parsed.hostname in ALLOWED_HOSTS
         detail = "external asset not on the allowlist" if web else "external asset in a local project"
         assert allowed, f"{detail} in {origin.relative_to(root)}: {reference}"
+        assert parsed.hostname not in PINNED_HOSTS or PINNED_VERSION.search(parsed.path), (
+            f"unpinned CDN asset in {origin.relative_to(root)}: {reference}. "
+            "Name an exact version, for example https://unpkg.com/lodash@4.17.21/lodash.min.js"
+        )
         return
     relative = Path(unquote(parsed.path))
     assert not relative.is_absolute(), f"absolute asset path in {origin.relative_to(root)}: {reference}"
@@ -116,14 +166,17 @@ def check_modifiers(classes: set[str], craft: list[str], local: list[str]) -> No
     assert not unknown, f"modifier not defined in any stylesheet: {', '.join(unknown)}. Pick an existing one from the component reference"
 
 
-def check_qr_color(text: str) -> None:
+def css_paints(text: str) -> list[str]:
+    return re.findall(r"(?:fill|stroke)\s*:\s*([^;}\s]+)", CSS_COMMENT.sub("", text))
+
+
+def check_qr_color(parser: ProjectParser) -> None:
     """QR modules take the color of the .qr border. Use an inline svg with currentColor, not <img> and not a hardcoded color."""
-    for block in re.findall(r'<div class="qr">(.*?)</div>', text, re.DOTALL):
-        assert "<img" not in block, "the QR inside .qr must be an inline <svg> with currentColor, not <img>, or the module color will not match the border"
-        if "<use" in block:
+    for block in parser.qr_blocks:
+        assert not block["img"], "the QR inside .qr must be an inline <svg> with currentColor, not <img>, or the module color will not match the border"
+        if block["use"]:
             continue
-        paints = re.findall(r'(?:fill|stroke)\s*[=:]\s*["\']?\s*([^"\';\s]+)', block)
-        paints = [value for value in paints if value != "none"]
+        paints = [value for value in block["paints"] if value != "none"]
         assert paints and all(value == "currentColor" for value in paints), (
             "the QR inside .qr must paint its modules with currentColor so they match the border"
         )
@@ -163,7 +216,44 @@ def unnumbered_bullets(markup: str) -> int:
     return parser.missing
 
 
-def check_slide_sources(root: Path, index: Path, files: list[Path]) -> None:
+# The number deck.js animates in a data-count element, per language. These are
+# the regular expressions of animateCounter() in assets/slides/deck.js.
+RUNTIME_COUNT = {
+    True: re.compile(r"-?\d{1,3}(?:[,  ]\d{3})+(?:\.\d+)?|-?\d+(?:\.\d+)?"),
+    False: re.compile(r"-?\d(?:[\d   ]*\d)?(?:[.,]\d+)?"),
+}
+# What a reader takes for one number: digits joined by group marks, spaces or a decimal point.
+WRITTEN_NUMBER = re.compile(r"\d(?:[\d   ]|[,.](?=\d))*")
+
+
+def check_counter(value: str, english: bool) -> None:
+    """A counter must animate the number the reader sees, read the way deck.js reads it for the deck language."""
+    written = WRITTEN_NUMBER.search(value)
+    if not written:
+        return
+    token = written.group(0)
+    shown = value.strip()
+    sample = "12,400" if english else "12 400 with a no-break space"
+    assert " " not in token, f'plain space in counter number "{shown}": write {sample}, or the number may wrap'
+    runtime = RUNTIME_COUNT[english].search(value).group(0).lstrip("-")
+    language = "an English deck" if english else "a deck whose lang is not English"
+    assert runtime == token, (
+        f'counter number "{shown}": in {language} deck.js animates only "{runtime}" of "{token}". '
+        + ("Group thousands with a comma every three digits, for example 12,400" if english
+           else "Group thousands with a no-break space, for example 12 400, and use one comma as the decimal mark")
+    )
+    if not english:
+        assert not re.fullmatch(r"\d{1,3},\d{3}", token), (
+            f'counter number "{shown}" reads as {token.replace(",", ".")} in {language}: the comma is the decimal mark. '
+            f"For thousands write {sample}"
+        )
+    integer = token.split("." if english else ",", 1)[0]
+    plain = re.sub(r"[,  ]", "", integer)
+    if len(plain) >= 5:
+        assert integer != plain, f'counter number "{shown}" has no group separator: write {sample}'
+
+
+def check_slide_sources(root: Path, index: Path, files: list[Path], parser: ProjectParser) -> None:
     """Deck rules that show in the source before any browser runs."""
     for path in files:
         if path.suffix in {".css", ".js"} and path.name not in MECHANICS and "vendor" not in path.parts:
@@ -175,7 +265,7 @@ def check_slide_sources(root: Path, index: Path, files: list[Path]) -> None:
     document = index.read_text(encoding="utf-8")
     # Each clip takes a hardware decoder on page load, and a phone has only a
     # few. media.js loads clips within the warm-up radius.
-    eager = [tag for tag in re.findall(r"<video\b[^>]*>", document) if not re.search(r'\bpreload=["\']none["\']', tag)]
+    eager = [video for video in parser.videos if (video.get("preload") or "").strip().lower() != "none"]
     assert not eager, (
         f"video without preload=\"none\" ({len(eager)}): on load all clips would grab the phone decoders at once. "
         "media.js loads the open page and its neighbors"
@@ -193,21 +283,12 @@ def check_slide_sources(root: Path, index: Path, files: list[Path]) -> None:
             "Use code lines or separate list items instead of breaks"
         )
         for value in COUNT_VALUE.findall(body):
-            # One token covers digits joined by a comma, a no-break space, a narrow
-            # no-break space or a plain space, so "12,400" and "12 400" match whole.
-            digits = re.search(r"\d(?:[\d \u00a0\u202f]|,(?=\d))*\d", value)
-            if not digits:
-                continue
-            token = digits.group(0)
-            # English groups digits with a comma; Russian and other languages with
-            # a no-break space, since their comma is the decimal mark.
-            sample = "12,400" if english else "12\u00a0400 with a no-break space"
-            assert " " not in token, (
-                f'plain space in counter number "{value.strip()}": write {sample}, or the number may wrap'
-            )
-            plain = re.sub(r"[,\u00a0\u202f]", "", token)
-            if len(plain) >= 5:
-                assert token != plain, f'counter number "{value.strip()}" has no group separator: write {sample}'
+            check_counter(html.unescape(value), english)
+    numeric = [key for key in parser.slide_keys if re.fullmatch(r"\d+", key)]
+    assert not numeric, (
+        f'data-key="{numeric[0]}" is digits only: deck.js reads #{numeric[0]} as a page number, '
+        f"so the link opens the wrong slide. Add a letter, for example q{numeric[0]}"
+    )
 
 
 def check_static(index: Path, resource_root: Path | None = None) -> str:
@@ -232,6 +313,10 @@ def check_static(index: Path, resource_root: Path | None = None) -> str:
             html_parsers[path] = parser
             for value in parser.assets:
                 validate_reference(resources, path.parent, value, path, web)
+            # A <style> block resolves url() against its own HTML file, like an inline style.
+            for block in parser.styles:
+                for value in css_references(block):
+                    validate_reference(resources, path.parent, value, path, web)
         elif path.suffix == ".css":
             for value in css_references(text):
                 validate_reference(resources, path.parent, value, path, web)
@@ -251,8 +336,8 @@ def check_static(index: Path, resource_root: Path | None = None) -> str:
     )
     assert parser.interface != parser.slides, "cannot tell the Craft format for sure"
     if parser.slides:
-        check_qr_color(index.read_text(encoding="utf-8"))
-        check_slide_sources(root, index, project_files)
+        check_qr_color(parser)
+        check_slide_sources(root, index, project_files, parser)
     return "interface" if parser.interface else "slides"
 
 

@@ -24,9 +24,11 @@ The theme draws the geometry and states. Keep native elements and their keyboard
 <output class="muted" id="window-value">15 minutes</output>
 ```
 
+The fill needs `assets/interfaces/range.js`. `compose.py` copies it for `.range` in `--html`. By hand, copy it and add `<script src="range.js" defer>`.
+
 A slider suits an approximate value with a visible range. Exact numbers go into a field. Keep the current value visible next to it and update it with the slider.
 
-The track is one line without ticks. The round thumb is set off by a gap in the background color. Hover changes only the thumb's fill and outline, not the track or sizes. The theme defines these states.
+The track is one line without ticks. The round thumb is set off by a gap in the background color. Hover changes only the thumb's fill and outline, not the track or sizes.
 
 ## Picking from a list
 

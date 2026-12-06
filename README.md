@@ -84,10 +84,11 @@ python3 scripts/compose.py ./output/report --list-fragments
 python3 scripts/compose.py ./output/report --fragment section --list-placeholders
 python3 scripts/compose.py ./output/report --fragment section \
   --set SECTION_ID=summary --set SECTION_TITLE="Summary" \
+  --set SECTION_SUMMARY="What the numbers say" \
   --html 'SECTION_CONTENT=<p>Content</p>'
 ```
 
-`--dry-run` validates and prints the fragment without writing it. In a deck, `--key` sets the slide key used in `#key` links and edit reports.
+`--dry-run` validates and prints the fragment without writing it. In a deck, `--key` sets the slide key used in `#key` links and edit reports. A key needs at least one letter or hyphen, because `#12` already means page twelve. Markup that uses a component with its own script, such as `input.range`, gets that script copied too.
 
 ## Check
 

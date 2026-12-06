@@ -21,6 +21,9 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 
+VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+
+
 class DeckParser(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
@@ -28,12 +31,14 @@ class DeckParser(HTMLParser):
         self.depth = 0
         self.current: dict | None = None
         self.title_depth: int | None = None
-        self.in_slides = 0
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         values = dict(attrs)
         classes = (values.get("class") or "").split()
-        if tag in {"br", "img", "source", "meta", "link", "input", "hr", "wbr", "col", "area", "track", "embed"}:
+        if tag in VOID:
+            # A void element has no end tag and no depth, but <img class="frag"> is still a reveal step.
+            if self.current is not None:
+                self.count_frag(classes, values)
             return
         self.depth += 1
         if self.current is None and tag == "section" and "slide" in classes:
@@ -49,12 +54,19 @@ class DeckParser(HTMLParser):
             return
         if self.current is None:
             return
-        if "frag" in classes and (not self.current["frags"] or values.get("data-frag") not in {"with-previous", "after-count"}):
-            self.current["frags"] += 1
+        self.count_frag(classes, values)
         if not self.current["title"] and self.title_depth is None and (tag in {"h1", "h2", "h3"} or "slide-title" in classes):
             self.title_depth = self.depth
 
+    def count_frag(self, classes: list[str], values: dict[str, str | None]) -> None:
+        """Same rule as deck.js: the first .frag always opens a step, later ones join with data-frag."""
+        if "frag" in classes and (not self.current["frags"] or values.get("data-frag") not in {"with-previous", "after-count"}):
+            self.current["frags"] += 1
+
     def handle_endtag(self, tag: str) -> None:
+        if tag in VOID:
+            # <img/> reaches here through handle_startendtag. It never added depth.
+            return
         if self.current is not None and self.title_depth == self.depth:
             self.title_depth = None
             self.current["title"] = re.sub(r"\s+", " ", self.current["title"]).strip() or " "

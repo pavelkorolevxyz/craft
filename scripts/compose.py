@@ -18,6 +18,29 @@ class ComposeError(ValueError):
     """Bad input or bad project structure."""
 
 
+# The one list of placeholder kinds. check.py validates the manifest against it
+# and references/extending.md describes each kind. A list of names in the
+# manifest is one more kind: exactly one of those class or mode names.
+PLACEHOLDER_KINDS = {
+    "text": "escaped text",
+    "html": "semantic markup passed explicitly",
+    "id": "an element id",
+    "number": "a number for a counter or a CSS parameter",
+    "token": "one safe class or mode name",
+    "note": "optional text in its own element: left out, the element goes too",
+}
+PLACEHOLDER = re.compile(r"\{\{([A-Z][A-Z0-9_]*)\}\}")
+CATALOG_PAGE = "catalog/slides/index.html"
+
+
+def fill_placeholders(template: str, values: dict[str, str]) -> str:
+    """Fills every placeholder in one pass over the template.
+
+    A value is never scanned again, so a title that contains {{LIST_ITEMS}}
+    stays that literal text instead of pulling in another slot's markup."""
+    return PLACEHOLDER.sub(lambda match: values.get(match.group(1), match.group(0)), template)
+
+
 def project_index(path: Path) -> Path:
     target = path.expanduser().resolve()
     index = target / "index.html" if target.is_dir() else target
@@ -69,7 +92,8 @@ def validate_value(name: str, kind, value: str) -> str:
             raise ComposeError(f"{name}: expected a finite number")
     if kind == "token" and not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", value):
         raise ComposeError(f"{name}: expected one safe name")
-    return html_module.escape(value, quote=True)
+    # Braces become entities: the page shows {{X}}, and the project check does not see an unfilled slot.
+    return html_module.escape(value, quote=True).replace("{", "&#123;").replace("}", "&#125;")
 
 
 def container_bounds(document: str, selector: str) -> tuple[int, int]:
@@ -115,6 +139,16 @@ def ensure_dependencies(document: str, project: Path, dependencies: list[str], c
     return document
 
 
+def component_dependencies(surface: dict, markup: str) -> list[str]:
+    """Scripts of registered components whose root class the markup uses, such as range.js for input.range."""
+    used = {name for value in re.findall(r'\bclass\s*=\s*["\']([^"\']*)["\']', markup) for name in value.split()}
+    found: list[str] = []
+    for item in [*surface.get("foundations", []), *surface.get("components", [])]:
+        if item.get("rootClass") in used:
+            found.extend(item["dependencies"])
+    return found
+
+
 def atomic_write(path: Path, content: str) -> None:
     with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as handle:
         handle.write(content)
@@ -123,6 +157,8 @@ def atomic_write(path: Path, content: str) -> None:
 
 
 SLIDE_KEY = re.compile(r"[a-z0-9][a-z0-9-]*")
+# deck.js reads #12 as page twelve, so a key of digits only opens the wrong slide.
+NUMERIC_KEY = re.compile(r"\d+")
 
 
 def apply_slide_key(document: str, rendered: str, key: str | None) -> str:
@@ -131,6 +167,8 @@ def apply_slide_key(document: str, rendered: str, key: str | None) -> str:
         raise ComposeError("the slide needs a stable key: --key slide-name")
     if not SLIDE_KEY.fullmatch(key):
         raise ComposeError("--key: lowercase Latin letters, digits and hyphens, for example pricing-risks")
+    if NUMERIC_KEY.fullmatch(key):
+        raise ComposeError(f"--key {key}: deck.js reads #{key} as a page number. Add a letter, for example q{key} or step-{key}")
     if re.search(rf'\bdata-key\s*=\s*["\']{re.escape(key)}["\']', document):
         raise ComposeError(f"slide key already taken: {key}")
     result, count = re.subn(r'<section class="slide\b([^>]*)>', lambda match: f'<section class="slide{match.group(1)} data-key="{key}">', rendered, count=1)
@@ -139,14 +177,78 @@ def apply_slide_key(document: str, rendered: str, key: str | None) -> str:
     return result
 
 
+def catalog_examples(surface: dict, layout: str) -> list[str]:
+    return [item["id"] for item in surface.get("catalogExamples", []) if item.get("layout") == layout]
+
+
+def catalog_source(surface: dict, layout: str) -> str:
+    """Where the markup of a layout without a fragment comes from."""
+    examples = " or ".join(f'data-catalog-example="{item}"' for item in catalog_examples(surface, layout))
+    return (
+        f"{layout} has layout guidance but no fragment. Copy the markup of {examples} from {CATALOG_PAGE}, "
+        f'drop the data-catalog-example attribute, keep data-slide-layout="{layout}" and add a data-key'
+    )
+
+
+def missing_fragment(surface_id: str, surface: dict, fragment_id: str) -> str:
+    if fragment_id in surface.get("layoutGuidance", {}):
+        return catalog_source(surface, fragment_id) + f". Guidance: --fragment {fragment_id} --list-placeholders"
+    available = ", ".join(item["id"] for item in surface["fragments"])
+    return f"unknown fragment {fragment_id} for {surface_id}. Available: {available}"
+
+
+def print_contract(surface: dict, fragment_id: str) -> None:
+    fragment = next((item for item in surface["fragments"] if item["id"] == fragment_id), None)
+    guidance = surface.get("layoutGuidance", {}).get(fragment_id)
+    if fragment:
+        print(f"{fragment['id']}: {fragment['purpose']}")
+    else:
+        print(f"{fragment_id}: {guidance['job']}")
+        print(catalog_source(surface, fragment_id))
+    if guidance:
+        print(f"Job: {guidance['job']}")
+        print("Use when:")
+        for item in guidance["useWhen"]:
+            print(f"  + {item}")
+        print("Avoid when:")
+        for item in guidance["avoidWhen"]:
+            print(f"  - {item}")
+        print("Fixed:")
+        for item in guidance["fixed"]:
+            print(f"  ! {item}")
+        print("Variable:")
+        for item in guidance["variable"]:
+            print(f"  · {item}")
+        print("Before building, write down the point, the data relation, the first frame, the reveal steps and the reason for the accent.")
+        print("Layout rules: references/slides/selection.md")
+        print(f"Template reveal: {guidance['reveal']['default']}")
+        print(f"  {guidance['reveal']['guidance']}")
+    if fragment:
+        if guidance:
+            print("Placeholders:")
+        for name, kind in fragment["placeholders"].items():
+            note = guidance.get("slots", {}).get(name) if guidance else None
+            suffix = f". {note}" if note else ""
+            shown = " | ".join(kind) if isinstance(kind, list) else kind
+            print(f"  {name}: {shown}{suffix}")
+    else:
+        print("Slots, filled by hand in the copied markup:")
+        for name, note in guidance["slots"].items():
+            print(f"  {name}: {note}")
+        print("Required traits: " + ", ".join(guidance["signature"]))
+    if guidance and guidance["alternatives"]:
+        print("Alternatives:")
+        for item, reason in guidance["alternatives"].items():
+            print(f"  {item}: {reason}")
+
+
 def compose(index: Path, fragment_id: str, text_values: dict[str, str], html_values: dict[str, str], html_files: dict[str, str], dry_run: bool, key: str | None = None) -> str:
     document = index.read_text(encoding="utf-8")
     surface_id = detect_surface(document)
     surface = MANIFEST["surfaces"][surface_id]
     fragments = {fragment["id"]: fragment for fragment in surface["fragments"]}
     if fragment_id not in fragments:
-        available = ", ".join(fragments)
-        raise ComposeError(f"unknown fragment {fragment_id} for {surface_id}. Available: {available}")
+        raise ComposeError(missing_fragment(surface_id, surface, fragment_id))
     fragment = fragments[fragment_id]
     kinds: dict[str, str | list[str]] = fragment["placeholders"]
 
@@ -172,8 +274,9 @@ def compose(index: Path, fragment_id: str, text_values: dict[str, str], html_val
     if missing:
         raise ComposeError(f"placeholders not set: {', '.join(sorted(missing))}")
 
-    rendered = (ROOT / fragment["path"]).read_text(encoding="utf-8")
+    template = (ROOT / fragment["path"]).read_text(encoding="utf-8")
     ids: list[str] = []
+    values: dict[str, str] = {}
     for name, kind in kinds.items():
         mode, value = supplied.get(name, ("set", ""))
         if kind == "html" and mode != "html":
@@ -182,11 +285,12 @@ def compose(index: Path, fragment_id: str, text_values: dict[str, str], html_val
             raise ComposeError(f"{name}: pass type {kind} with --set")
         if kind == "note" and not value.strip():
             # An optional note left out takes its element with it, so no empty line is left on the slide.
-            rendered = re.sub(rf"<(\w+)[^>]*>\{{\{{{name}\}}\}}</\1>", "", rendered)
+            template = re.sub(rf"<(\w+)[^>]*>\{{\{{{name}\}}\}}</\1>", "", template)
             continue
-        rendered = rendered.replace(f"{{{{{name}}}}}", validate_value(name, kind, value))
+        values[name] = validate_value(name, kind, value)
         if kind == "id":
             ids.append(value)
+    rendered = fill_placeholders(template, values)
     for value in ids:
         if re.search(rf'\bid\s*=\s*["\']{re.escape(value)}["\']', document):
             raise ComposeError(f"id already exists in project: {value}")
@@ -196,7 +300,8 @@ def compose(index: Path, fragment_id: str, text_values: dict[str, str], html_val
     elif key:
         raise ComposeError("--key works only with slides")
 
-    document = ensure_dependencies(document, index.parent, fragment["dependencies"], copy_files=not dry_run)
+    dependencies = dict.fromkeys([*fragment["dependencies"], *component_dependencies(surface, rendered)])
+    document = ensure_dependencies(document, index.parent, list(dependencies), copy_files=not dry_run)
     _, close = container_bounds(document, surface["fragmentTarget"])
     separator = "" if document[:close].endswith("\n") else "\n"
     result = document[:close] + separator + rendered.rstrip() + "\n" + document[close:]
@@ -229,41 +334,11 @@ def main() -> None:
             for item in surface["fragments"]:
                 print(f"{item['id']}: {item['purpose']}")
             return
-        fragment = next((item for item in surface["fragments"] if item["id"] == args.fragment), None)
         if args.list_placeholders:
-            if not fragment:
-                available = ", ".join(item["id"] for item in surface["fragments"])
-                raise ComposeError(f"unknown fragment {args.fragment}. Available: {available}")
-            print(f"{fragment['id']}: {fragment['purpose']}")
-            guidance = surface.get("layoutGuidance", {}).get(fragment["id"])
-            if guidance:
-                print(f"Job: {guidance['job']}")
-                print("Use when:")
-                for item in guidance["useWhen"]:
-                    print(f"  + {item}")
-                print("Avoid when:")
-                for item in guidance["avoidWhen"]:
-                    print(f"  - {item}")
-                print("Fixed:")
-                for item in guidance["fixed"]:
-                    print(f"  ! {item}")
-                print("Variable:")
-                for item in guidance["variable"]:
-                    print(f"  · {item}")
-                print("Before building, write down the point, the data relation, the first frame, the reveal steps and the reason for the accent.")
-                print("Layout rules: references/slides/selection.md")
-                print(f"Template reveal: {guidance['reveal']['default']}")
-                print(f"  {guidance['reveal']['guidance']}")
-                print("Placeholders:")
-            for name, kind in fragment["placeholders"].items():
-                note = guidance.get("slots", {}).get(name) if guidance else None
-                suffix = f". {note}" if note else ""
-                shown = " | ".join(kind) if isinstance(kind, list) else kind
-                print(f"  {name}: {shown}{suffix}")
-            if guidance and guidance["alternatives"]:
-                print("Alternatives:")
-                for item, reason in guidance["alternatives"].items():
-                    print(f"  {item}: {reason}")
+            known = {item["id"] for item in surface["fragments"]} | set(surface.get("layoutGuidance", {}))
+            if args.fragment not in known:
+                raise ComposeError(missing_fragment(detect_surface(document), surface, args.fragment))
+            print_contract(surface, args.fragment)
             return
         rendered = compose(
             index,
