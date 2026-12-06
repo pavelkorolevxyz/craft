@@ -2023,6 +2023,19 @@
     "offline": true,
     "buildRequired": false
   },
+  "delivery": {
+    "allowedHosts": [
+      "fonts.googleapis.com",
+      "fonts.gstatic.com",
+      "cdn.jsdelivr.net",
+      "unpkg.com"
+    ],
+    "pinnedHosts": [
+      "cdn.jsdelivr.net",
+      "unpkg.com"
+    ],
+    "versionPattern": "@v?\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z.-]+)?(?:/|$)"
+  },
   "dynamicCssClasses": [
     "chart-row",
     "chart-track",

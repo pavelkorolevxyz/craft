@@ -48,7 +48,7 @@ Then:
 5. Add the format to `scripts/scaffold.py` and cover it in `tests/test_scaffold.py`.
 6. Make a starter template without invented data.
 7. Add neutral docs in `catalog/<surface>/`: an index, component pages with live examples and a separate full test sheet with no subject-matter page.
-8. Register components and categories in `scripts/craft.json`. The index must link to every component. The test sheet must show every registered fragment, state and mechanic.
+8. Register components in `scripts/craft.json`, each with its atomic `level`. Do not add a category list: `scripts/check.py` rejects one. The index must link to every component. The test sheet must show every registered fragment, state and mechanic.
 9. Register the docs and test sheet paths in `scripts/craft.json`. Point browser and visual tests at the test sheet so the number of baselines does not grow with the docs.
 10. Check `file://`, keyboard control, overflow and the required export method.
 
@@ -62,7 +62,7 @@ Register every file in `assets/<surface>/fragments/` in `scripts/craft.json`. An
 - a `placeholders` map with the type of each placeholder;
 - a list of local `dependencies`.
 
-Placeholder types:
+Placeholder types, defined once in `PLACEHOLDER_KINDS` in `scripts/compose.py`:
 
 - `text`, escaped text;
 - `html`, semantic markup passed explicitly;

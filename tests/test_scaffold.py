@@ -193,6 +193,56 @@ def test_static_resources(root: Path) -> None:
     assert_static_failure(escaped, "asset points outside the project folder")
 
 
+def test_static_source_contracts(root: Path) -> None:
+    """Static rules read the parsed page: <style> urls, comments, attribute order, counters per language, keys, CDN pins."""
+
+    def edited(name: str, surface: str, old: str, new: str, lang: str = "en", delivery: str = "local") -> Path:
+        project = root / name
+        run(sys.executable, ROOT / "scripts/scaffold.py", project, "--surface", surface, "--lang", lang, "--delivery", delivery)
+        index = project / "index.html"
+        text = index.read_text(encoding="utf-8")
+        assert old in text, f"{name}: no anchor {old}"
+        index.write_text(text.replace(old, new, 1), encoding="utf-8")
+        return project
+
+    def static_ok(project: Path) -> None:
+        run(sys.executable, CHECK_PROJECT, project, "--static-only")
+
+    styled = edited("style-url", "interface", "</head>", "<style>body{background:url(missing.png)}</style></head>")
+    assert_static_failure(styled, "broken local asset")
+    (styled / "missing.png").write_bytes((ROOT / "tests/fixtures/media/clip-poster.png").read_bytes())
+    static_ok(styled)
+
+    slide = '<section class="slide" data-slide-layout="statement" data-key="{key}"><div class="pad"><h2 class="slide-title">{body}</h2></div><p class="slide-number"></p></section>\n</div>'
+    commented = edited("video-comment", "slides", "\n</div>", "\n<!-- <video src=\"clip.mp4\"></video> -->" + slide.format(key="note", body="Note"))
+    static_ok(commented)
+
+    numeric = edited("numeric-key", "slides", "\n</div>", "\n" + slide.format(key="12", body="Twelve"))
+    assert_static_failure(numeric, "digits only")
+
+    qr = '<div data-qr="x" class="qr"><svg viewBox="0 0 1 1"><rect width="1" height="1" fill="#000"/></svg></div>'
+    reordered = edited("qr-order", "slides", "\n</div>", "\n" + slide.format(key="link", body="Link" + qr))
+    assert_static_failure(reordered, "currentColor")
+
+    for lang, value, expected in (
+        ("ru", "12,400", "reads as 12.4"),
+        ("en", "12,40", 'animates only "12"'),
+        ("ru", "1,234,567", 'animates only "1,234"'),
+        ("en", "12 400", "plain space"),
+        ("en", "12400", "no group separator"),
+    ):
+        counter = f'<span data-count>{value}</span>'
+        project = edited(f"count-{lang}-{len(value)}-{expected[:4].strip()}", "slides", "\n</div>", "\n" + slide.format(key="count", body="Count " + counter), lang=lang)
+        assert_static_failure(project, expected)
+    for lang, value in (("ru", "12 400"), ("ru", "2,5"), ("en", "12,400"), ("en", "2.4×")):
+        static_ok(edited(f"count-ok-{lang}-{len(value)}-{value[-1]}", "slides", "\n</div>", "\n" + slide.format(key="count", body=f"Count <span data-count>{value}</span>"), lang=lang))
+
+    unpinned = edited("cdn-unpinned", "interface", "</head>", '<script src="https://unpkg.com/lodash/lodash.min.js"></script></head>', delivery="web")
+    assert_static_failure(unpinned, "unpinned CDN asset")
+    pinned = edited("cdn-pinned", "interface", "</head>", '<script src="https://unpkg.com/lodash@4.17.21/lodash.min.js"></script></head>', delivery="web")
+    static_ok(pinned)
+
+
 def test_delivery_and_bundle(root: Path) -> None:
     web = root / "delivery-web"
     run(sys.executable, ROOT / "scripts/scaffold.py", web, "--surface", "interface", "--title", "Web", "--delivery", "web")
@@ -601,6 +651,7 @@ def main() -> None:
         test_scaffold_inputs(root)
         test_catalog_favicons()
         test_static_resources(root)
+        test_static_source_contracts(root)
         test_delivery_and_bundle(root)
         test_project_check_batches_browser(root)
         test_deck_target_desktop(outputs["slides-deck"], root)
