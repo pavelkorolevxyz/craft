@@ -3,52 +3,109 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Craft · A connected mini deck</title>
+<title>Craft · How a deck gets built</title>
 <link rel="icon" href="../../assets/shared/favicon-slides.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../assets/shared/tokens.css?v=1.1.1">
-<link rel="stylesheet" href="../../assets/slides/base.css?v=1.1.1">
-<link rel="stylesheet" href="../../assets/slides/theme.css?v=1.1.1">
+<link rel="stylesheet" href="../../assets/shared/tokens.css?v=1.2.0">
+<link rel="stylesheet" href="../../assets/slides/base.css?v=1.2.0">
+<link rel="stylesheet" href="../../assets/slides/theme.css?v=1.2.0">
 </head>
 <body>
 <div class="deck">
 <div class="slides">
 
-  <section class="slide s-title-card surface-accent" data-slide-layout="title" data-case-study="craft-overview" data-key="title">
+  <section class="slide s-cover surface-accent" data-slide-layout="cover" data-key="cover">
+    <svg class="lanes" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M-550 1000L0-100 M-450 1000L100-100 M-350 1000L200-100 M-250 1000L300-100 M-150 1000L400-100 M-50 1000L500-100 M50 1000L600-100 M150 1000L700-100 M250 1000L800-100 M350 1000L900-100 M450 1000L1000-100 M550 1000L1100-100 M650 1000L1200-100 M750 1000L1300-100 M850 1000L1400-100 M950 1000L1500-100 M1050 1000L1600-100 M1150 1000L1700-100 M1250 1000L1800-100 M1350 1000L1900-100 M1450 1000L2000-100 M1550 1000L2100-100"/>
+    </svg>
     <div class="pad">
-      <h1 class="type-hero">How Craft turns rules into output you can&nbsp;verify</h1>
-      <p class="type-note">A connected example built on repository data · version 1.1.1</p>
+      <h1 class="type-hero">How a Craft deck gets&nbsp;built</h1>
+    </div>
+    <p class="byline">Pavel Korolev</p>
+    <p class="slide-number"></p>
+  </section>
+
+  <section class="slide" data-slide-layout="list" data-key="plan">
+    <div class="pad">
+      <p class="slide-title">Plan</p>
+      <ul class="bullets">
+        <li data-n="01"><div><strong>Outline</strong></div></li>
+        <li class="frag" data-n="02"><div><strong>Slides</strong></div></li>
+        <li class="frag" data-n="03"><div><strong>Check</strong></div></li>
+      </ul>
     </div>
     <p class="slide-number"></p>
   </section>
 
-  <section class="slide s-statement" data-slide-layout="statement" data-key="thesis">
+  <section class="slide s-section" data-slide-layout="section" data-key="outline">
+    <svg class="lanes" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M-550 1000L0-100 M-450 1000L100-100 M-350 1000L200-100 M-250 1000L300-100 M-150 1000L400-100 M-50 1000L500-100 M50 1000L600-100 M150 1000L700-100 M250 1000L800-100 M350 1000L900-100 M450 1000L1000-100 M550 1000L1100-100 M650 1000L1200-100 M750 1000L1300-100 M850 1000L1400-100 M950 1000L1500-100 M1050 1000L1600-100 M1150 1000L1700-100 M1250 1000L1800-100 M1350 1000L1900-100 M1450 1000L2000-100 M1550 1000L2100-100"/>
+    </svg>
+    <div class="jersey">01</div>
     <div class="pad">
-      <h2 class="type-hero">A system becomes a tool when it describes <u>the whole path</u> to the result</h2>
+      <h2 class="type-hero">Outline</h2>
     </div>
     <p class="slide-number"></p>
   </section>
 
-  <section class="slide" data-slide-layout="metrics" data-key="metrics">
+  <section class="slide" data-slide-layout="list" data-key="slide-plan">
     <div class="pad">
-      <p class="slide-title">The core stays small and testable</p>
-      <div class="scoreboard">
-        <div><div><div class="v type-metric" data-count>35</div><div class="k">interface components</div></div></div>
-        <div><div><div class="v type-metric" data-count>19</div><div class="k">interface fragments</div></div></div>
-        <div><div><div class="v type-metric" data-count>15</div><div class="k">canonical slide fragments</div></div></div>
+      <p class="slide-title">Each slide is decided before any HTML</p>
+      <ul class="bullets">
+        <li data-n="01"><div><strong>The idea in one sentence</strong></div></li>
+        <li class="frag" data-n="02"><div><strong>The layout that fits the data</strong></div></li>
+        <li class="frag" data-n="03"><div><strong>A key that survives reordering</strong></div></li>
+        <li class="frag" data-n="04"><div><strong>The first frame and each reveal</strong></div></li>
+        <li class="frag" data-n="05"><div><strong>A reason for red, or no red</strong></div></li>
+      </ul>
+    </div>
+    <p class="slide-number"></p>
+  </section>
+
+  <section class="slide s-comparison" data-slide-layout="comparison" data-key="plan-levels">
+    <div class="comparison-split">
+      <div class="comparison-side is-before">
+        <p class="comparison-title">Mixed levels</p>
+        <div class="comparison-body">
+          <p class="comparison-label">Plan items</p>
+          <ul class="comparison-points plain-list">
+            <li><span>Context</span></li>
+            <li><span>Caching halved latency</span></li>
+          </ul>
+        </div>
       </div>
-      <p class="type-note">Source: <code>scripts/craft.json</code> · version 1.1.1</p>
+      <div class="comparison-side is-after frag">
+        <p class="comparison-title">One level</p>
+        <div class="comparison-body">
+          <p class="comparison-label">Plan items</p>
+          <ul class="comparison-points plain-list">
+            <li><span>Context</span></li>
+            <li><span>Architecture</span></li>
+            <li><span>Results</span></li>
+          </ul>
+        </div>
+      </div>
     </div>
     <p class="slide-number"></p>
   </section>
 
-  <section class="slide" data-slide-layout="steps" data-key="workflow">
+  <section class="slide s-section" data-slide-layout="section" data-key="slides">
+    <svg class="lanes" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M-550 1000L0-100 M-450 1000L100-100 M-350 1000L200-100 M-250 1000L300-100 M-150 1000L400-100 M-50 1000L500-100 M50 1000L600-100 M150 1000L700-100 M250 1000L800-100 M350 1000L900-100 M450 1000L1000-100 M550 1000L1100-100 M650 1000L1200-100 M750 1000L1300-100 M850 1000L1400-100 M950 1000L1500-100 M1050 1000L1600-100 M1150 1000L1700-100 M1250 1000L1800-100 M1350 1000L1900-100 M1450 1000L2000-100 M1550 1000L2100-100"/>
+    </svg>
+    <div class="jersey">02</div>
     <div class="pad">
-      <p class="slide-title">From task to standalone file in four explicit steps</p>
-      <div class="steps">
-        <div><div class="n">01</div><h3>Define</h3><p>Audience, task, real data and the conclusion you need.</p></div>
-        <div><div class="n">02</div><h3>Scaffold</h3><p><code>scaffold.py</code> prepares a minimal format and local assets.</p></div>
-        <div><div class="n">03</div><h3>Compose</h3><p><code>compose.py</code> inserts fragments under a checked contract.</p></div>
-        <div><div class="n">04</div><h3>Check</h3><p><code>check_project.py</code> checks structure, resources, screen and PDF.</p></div>
+      <h2 class="type-hero">Slides</h2>
+    </div>
+    <p class="slide-number"></p>
+  </section>
+
+  <section class="slide" data-slide-layout="metrics" data-key="layout-set">
+    <div class="pad">
+      <p class="slide-title">Every slide comes from a fixed set</p>
+      <div class="scoreboard">
+        <div><div><div class="v type-metric" data-count>22</div><div class="k">layouts to choose from</div></div></div>
+        <div><div class="frag"><div class="v type-metric" data-count>15</div><div class="k">layouts with a ready fragment</div></div></div>
+        <div><div class="frag"><div class="v type-metric" data-count>71</div><div class="k">catalog pages with examples</div></div></div>
       </div>
     </div>
     <p class="slide-number"></p>
@@ -56,51 +113,83 @@
 
   <section class="slide" data-slide-layout="code" data-key="compose">
     <div class="pad">
-      <p class="slide-title">The working loop fits in three commands</p>
-      <pre class="code" data-language="bash"><code>python3 scripts/scaffold.py ./report --surface interface --title "Report"
-
-python3 scripts/compose.py ./report --fragment section \
-  --set SECTION_ID=summary --set SECTION_TITLE="Conclusion" \
-  --set SECTION_SUMMARY="What matters" \
-  --html 'SECTION_CONTENT=&lt;p&gt;A verifiable result.&lt;/p&gt;'
-
-python3 scripts/check_project.py ./report</code></pre>
-      <p class="type-note">compose.py escapes text, takes HTML only when you pass it explicitly, and <code>--dry-run</code> leaves the project unchanged.</p>
+      <p class="slide-title">One command adds the divider you just saw</p>
+      <pre class="code" data-language="bash"><code>python3 scripts/compose.py ./talk --fragment section \
+  --key slides --set SECTION_NUMBER=02 \
+  --set SECTION_TITLE="Slides"</code></pre>
     </div>
     <p class="slide-number"></p>
   </section>
 
-  <section class="slide" data-slide-layout="table" data-key="checks">
+  <section class="slide s-flow" data-slide-layout="flow" data-key="reveal-pages">
     <div class="pad">
-      <p class="slide-title" id="case-contract-title">Each layer owns its own contract</p>
-      <table class="data-table" aria-labelledby="case-contract-title case-contract-caption">
-        <caption id="case-contract-caption">Contracts of the main Craft parts</caption>
-        <thead><tr><th>Layer</th><th>What it pins down</th><th>How it is checked</th></tr></thead>
-        <tbody>
-          <tr><td>Tokens</td><td>Color, type, rhythm</td><td>Static contracts</td></tr>
-          <tr><td>Fragments</td><td>Markup and placeholder types</td><td>Registry and composition</td></tr>
-          <tr><td>Format</td><td>Screen, theme, keyboard</td><td>Chromium at three widths</td></tr>
-          <tr data-total><td>Result</td><td>Standalone HTML and PDF</td><td>Validator and print</td></tr>
-        </tbody>
-      </table>
-      <p class="type-note">The catalog tests the visual language. A finished piece tests how its parts work together.</p>
+      <p class="slide-title">Each reveal step becomes its own page</p>
+      <div class="flow place-fill">
+        <div class="flow-node"><strong>Slide with two .frag</strong></div>
+        <div class="flow-step frag">
+          <b class="flow-arrow" aria-hidden="true"></b>
+          <div class="flow-node"><strong>deck.js</strong></div>
+        </div>
+        <div class="flow-step frag">
+          <b class="flow-arrow" aria-hidden="true"></b>
+          <div class="flow-node"><strong>Three pages</strong></div>
+        </div>
+      </div>
     </div>
     <p class="slide-number"></p>
   </section>
 
-  <section class="slide s-statement surface-accent" data-slide-layout="statement" data-key="decision">
+  <section class="slide s-section" data-slide-layout="section" data-key="check">
+    <svg class="lanes" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M-550 1000L0-100 M-450 1000L100-100 M-350 1000L200-100 M-250 1000L300-100 M-150 1000L400-100 M-50 1000L500-100 M50 1000L600-100 M150 1000L700-100 M250 1000L800-100 M350 1000L900-100 M450 1000L1000-100 M550 1000L1100-100 M650 1000L1200-100 M750 1000L1300-100 M850 1000L1400-100 M950 1000L1500-100 M1050 1000L1600-100 M1150 1000L1700-100 M1250 1000L1800-100 M1350 1000L1900-100 M1450 1000L2000-100 M1550 1000L2100-100"/>
+    </svg>
+    <div class="jersey">03</div>
     <div class="pad">
-      <h2 class="type-hero">71 catalog pages test the range. This deck tests <u>a connected story</u></h2>
+      <h2 class="type-hero">Check</h2>
+    </div>
+    <p class="slide-number"></p>
+  </section>
+
+  <section class="slide" data-slide-layout="code" data-key="check-run">
+    <div class="pad">
+      <p class="slide-title">One command walks every page of this deck</p>
+      <pre class="code code-run" data-language="bash" data-run-commands="1"><code>python3 scripts/check_project.py catalog/slides/case-study.html --resource-root .
+✓ static contracts: slides
+✓ Chromium: 1440, 390, 320 px, theme and accessibility
+✓ deck states: 25 pages, 14 slides</code></pre>
+    </div>
+    <p class="slide-number"></p>
+  </section>
+
+  <section class="slide" data-slide-layout="list" data-key="by-eye">
+    <div class="pad">
+      <p class="slide-title">What I still check by eye</p>
+      <ul class="plain-list">
+        <li><div><strong>Each frame against the plan</strong></div></li>
+        <li><div><strong>A shared criterion in every comparison</strong></div></li>
+        <li><div><strong>A real handoff behind every arrow</strong></div></li>
+        <li><div><strong>A reason for every red mark</strong></div></li>
+      </ul>
+    </div>
+    <p class="slide-number"></p>
+  </section>
+
+  <section class="slide s-statement surface-accent" data-slide-layout="statement" data-key="takeaway">
+    <div class="pad">
+      <h2 class="type-hero">After a green check I still read <u>every frame</u></h2>
     </div>
     <p class="slide-number"></p>
   </section>
 
   <section class="slide s-end" data-slide-layout="end" data-key="end">
     <div class="pad">
-      <h2 class="type-hero">From an empty file to a checked result</h2>
-      <p class="handle">Documentation</p>
-      <p><a class="where" href="../../README.md">Open the documentation →</a></p>
+      <h2 class="type-hero">Thank you</h2>
+      <div class="qr-link">
+        <div class="qr"><svg viewBox="0 0 33 33" role="img" aria-label="QR: https://github.com/pavelkorolevxyz/craft" data-qr="https://github.com/pavelkorolevxyz/craft" shape-rendering="crispEdges"><path fill="none" stroke="currentColor" d="M2 2.5h7M10 2.5h1M12 2.5h2M15 2.5h1M19 2.5h2M24 2.5h7M2 3.5h1M8 3.5h1M10 3.5h1M12 3.5h3M16 3.5h1M18 3.5h1M21 3.5h2M24 3.5h1M30 3.5h1M2 4.5h1M4 4.5h3M8 4.5h1M10 4.5h2M15 4.5h1M18 4.5h1M22 4.5h1M24 4.5h1M26 4.5h3M30 4.5h1M2 5.5h1M4 5.5h3M8 5.5h1M13 5.5h3M18 5.5h2M24 5.5h1M26 5.5h3M30 5.5h1M2 6.5h1M4 6.5h3M8 6.5h1M10 6.5h5M16 6.5h1M18 6.5h1M20 6.5h2M24 6.5h1M26 6.5h3M30 6.5h1M2 7.5h1M8 7.5h1M12 7.5h1M14 7.5h1M19 7.5h1M22 7.5h1M24 7.5h1M30 7.5h1M2 8.5h7M10 8.5h1M12 8.5h1M14 8.5h1M16 8.5h1M18 8.5h1M20 8.5h1M22 8.5h1M24 8.5h7M14 9.5h2M17 9.5h2M20 9.5h3M2 10.5h1M5 10.5h6M16 10.5h1M18 10.5h2M21 10.5h1M23 10.5h1M26 10.5h1M28 10.5h3M2 11.5h3M7 11.5h1M12 11.5h1M16 11.5h6M23 11.5h1M25 11.5h2M28 11.5h2M5 12.5h1M7 12.5h3M12 12.5h2M15 12.5h1M17 12.5h1M20 12.5h1M22 12.5h1M25 12.5h2M28 12.5h1M2 13.5h2M6 13.5h1M9 13.5h1M13 13.5h2M17 13.5h3M23 13.5h3M27 13.5h1M30 13.5h1M3 14.5h1M6 14.5h3M10 14.5h1M12 14.5h2M21 14.5h1M24 14.5h2M30 14.5h1M3 15.5h1M9 15.5h1M11 15.5h1M13 15.5h1M15 15.5h1M17 15.5h4M24 15.5h7M3 16.5h2M6 16.5h3M10 16.5h2M13 16.5h1M15 16.5h3M19 16.5h1M21 16.5h4M26 16.5h1M28 16.5h1M30 16.5h1M3 17.5h1M6 17.5h1M9 17.5h1M14 17.5h1M16 17.5h1M18 17.5h1M21 17.5h1M25 17.5h2M28 17.5h1M30 17.5h1M5 18.5h1M8 18.5h2M11 18.5h2M16 18.5h1M18 18.5h1M21 18.5h3M27 18.5h1M2 19.5h1M4 19.5h3M9 19.5h1M11 19.5h1M14 19.5h2M17 19.5h1M19 19.5h1M21 19.5h1M26 19.5h1M28 19.5h2M2 20.5h7M12 20.5h1M17 20.5h2M20 20.5h2M26 20.5h2M30 20.5h1M2 21.5h6M9 21.5h1M13 21.5h2M16 21.5h1M20 21.5h2M24 21.5h1M27 21.5h2M2 22.5h2M5 22.5h2M8 22.5h2M11 22.5h1M14 22.5h3M19 22.5h1M22 22.5h8M10 23.5h1M12 23.5h2M16 23.5h2M19 23.5h2M22 23.5h1M26 23.5h2M2 24.5h7M10 24.5h1M12 24.5h1M14 24.5h1M16 24.5h2M21 24.5h2M24 24.5h1M26 24.5h2M2 25.5h1M8 25.5h1M10 25.5h1M12 25.5h1M14 25.5h1M16 25.5h2M19 25.5h1M21 25.5h2M26 25.5h1M30 25.5h1M2 26.5h1M4 26.5h3M8 26.5h1M10 26.5h2M14 26.5h4M21 26.5h7M29 26.5h1M2 27.5h1M4 27.5h3M8 27.5h1M10 27.5h4M17 27.5h4M23 27.5h1M30 27.5h1M2 28.5h1M4 28.5h3M8 28.5h1M12 28.5h1M15 28.5h3M22 28.5h2M25 28.5h2M28 28.5h3M2 29.5h1M8 29.5h1M13 29.5h3M20 29.5h1M24 29.5h2M27 29.5h2M30 29.5h1M2 30.5h7M10 30.5h1M12 30.5h1M14 30.5h4M21 30.5h2M24 30.5h1M26 30.5h1"/></svg></div>
+        <a href="https://github.com/pavelkorolevxyz/craft"><p class="where">github.com/pavelkorolevxyz/craft</p></a>
+      </div>
     </div>
+    <p class="byline">Pavel Korolev</p>
     <p class="slide-number"></p>
   </section>
 
@@ -124,9 +213,9 @@ python3 scripts/check_project.py ./report</code></pre>
 </div>
 <div class="help-reveal-zone"><button class="help-reveal" type="button" aria-label="Show controls"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 14 5-5 5 5M5 19h14"/></svg><span class="shortcut-key" aria-hidden="true">H</span></button></div>
 
-<script src="../../assets/slides/vendor/highlight.min.js?v=1.1.1"></script>
-<script src="../../assets/slides/code-highlight.js?v=1.1.1"></script>
-<script src="../../assets/slides/deck.js?v=1.1.1"></script>
-<script src="../../assets/slides/media.js?v=1.1.1"></script>
+<script src="../../assets/slides/vendor/highlight.min.js?v=1.2.0"></script>
+<script src="../../assets/slides/code-highlight.js?v=1.2.0"></script>
+<script src="../../assets/slides/deck.js?v=1.2.0"></script>
+<script src="../../assets/slides/media.js?v=1.2.0"></script>
 </body>
 </html>

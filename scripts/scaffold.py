@@ -35,7 +35,16 @@ def locale(lang: str) -> dict:
 
 
 def escaped_title(value: str) -> str:
-    return html.escape(value, quote=True)
+    # Braces become entities, so a title of {{BYLINE}} reads as text, not as a slot.
+    return html.escape(value, quote=True).replace("{", "&#123;").replace("}", "&#125;")
+
+
+PLACEHOLDER = re.compile(r"\{\{([A-Z][A-Z0-9_]*)\}\}")
+
+
+def fill_placeholders(template: str, values: dict[str, str]) -> str:
+    """Fills every placeholder in one pass, so no value is scanned for slots again."""
+    return PLACEHOLDER.sub(lambda match: values.get(match.group(1), match.group(0)), template)
 
 
 def copy_shared(target: Path, favicon: str, delivery: str) -> None:
@@ -67,28 +76,29 @@ def scaffold_interface(target: Path, title: str, lang: str, delivery: str, templ
     html = (INTERFACES / starter).read_text(encoding="utf-8")
     html = html.replace('href="../shared/favicon-interface.svg"', 'href="favicon.svg"', 1)
     html = html.replace('href="../shared/tokens.css"', 'href="tokens.css"', 1)
-    html = html.replace("{{TITLE}}", escaped_title(title))
     html = html.replace('lang="en"', f'lang="{lang}"', 1)
     theme = locale(lang).get("themeLabels")
     if theme:
         html = html.replace("data-theme-toggle ", f'data-theme-toggle data-label-dark="{theme["dark"]}" data-label-light="{theme["light"]}" ', 1)
     html = apply_delivery(html, delivery, '<link rel="stylesheet" href="tokens.css">')
+    # The title goes in last, so no later text replacement can match inside it.
+    html = fill_placeholders(html, {"TITLE": escaped_title(title)})
     (target / "index.html").write_text(html, encoding="utf-8")
 
 
-def cover_slide(title: str, author: str) -> str:
+def cover_slide() -> str:
+    """The cover template with its slots still open. scaffold_slides fills them with the rest of the page."""
     fragment = (SLIDES / "fragments/cover.html").read_text(encoding="utf-8").rstrip()
-    fragment = fragment.replace("{{TITLE}}", escaped_title(title)).replace("{{BYLINE}}", escaped_title(author))
     fragment = fragment.replace('data-slide-layout="cover">', 'data-slide-layout="cover" data-key="cover">', 1)
     return "\n".join("  " + line for line in fragment.splitlines())
 
 
 def scaffold_slides(target: Path, title: str, lang: str, delivery: str, author: str | None) -> None:
     copy_shared(target, "favicon-slides.svg", delivery)
-    for name in ("base.css", "theme.css", "deck.js", "media.js", "code-highlight.js", "code-source.js"):
+    # Highlighting is not copied here. compose.py adds it with the code fragment.
+    for name in ("base.css", "theme.css", "deck.js", "media.js"):
         output_name = "slides.css" if name == "theme.css" else name
         shutil.copy2(SLIDES / name, target / output_name)
-    shutil.copytree(SLIDES / "vendor", target / "vendor", dirs_exist_ok=True)
 
     html = (SLIDES / "starter/index.html").read_text(encoding="utf-8")
     replacements = {
@@ -96,8 +106,6 @@ def scaffold_slides(target: Path, title: str, lang: str, delivery: str, author: 
         'href="../../shared/tokens.css"': 'href="tokens.css"',
         'href="../base.css"': 'href="base.css"',
         'href="../theme.css"': 'href="slides.css"',
-        'src="../vendor/highlight.min.js"': 'src="vendor/highlight.min.js"',
-        'src="../code-highlight.js"': 'src="code-highlight.js"',
         'src="../deck.js"': 'src="deck.js"',
         'src="../media.js"': 'src="media.js"',
     }
@@ -105,8 +113,7 @@ def scaffold_slides(target: Path, title: str, lang: str, delivery: str, author: 
         html = html.replace(source, output, 1)
     if author:
         # A talk with an author opens with a cover. The title card stays for material without a speaker.
-        html = re.sub(r'  <section class="slide s-title-card".*?</section>', lambda _: cover_slide(title, author), html, count=1, flags=re.S)
-    html = html.replace("{{TITLE}}", escaped_title(title))
+        html = re.sub(r'  <section class="slide s-title-card".*?</section>', lambda _: cover_slide(), html, count=1, flags=re.S)
     html = html.replace('lang="en"', f'lang="{lang}"', 1)
     labels = locale(lang)
     for source, output in labels.get("slideLabels", {}).items():
@@ -114,6 +121,8 @@ def scaffold_slides(target: Path, title: str, lang: str, delivery: str, author: 
     if labels.get("deckLabels"):
         html = html.replace('<div class="deck">', f"<div class=\"deck\" data-labels='{json.dumps(labels['deckLabels'], ensure_ascii=False, separators=(',', ':'))}'>", 1)
     html = apply_delivery(html, delivery, '<link rel="stylesheet" href="tokens.css">')
+    # One pass over the finished template: a title of {{BYLINE}} stays text.
+    html = fill_placeholders(html, {"TITLE": escaped_title(title), "BYLINE": escaped_title(author or "")})
     (target / "index.html").write_text(html, encoding="utf-8")
 
 

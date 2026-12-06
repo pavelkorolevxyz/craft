@@ -18,11 +18,10 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 import check_project as check_project_module
-from lib import MANIFEST, ROOT, BrowserSession, run, scaffold, scaffold_matrix
+from lib import MANIFEST, ROOT, VIEWPORTS, BrowserSession, run, scaffold, scaffold_matrix
 
 CATALOG = ROOT / "catalog"
 CHECK_PROJECT = ROOT / "scripts/check_project.py"
-VIEWPORTS = ((1440, 900), (390, 844), (320, 720))
 
 
 class LocalAssetParser(HTMLParser):
@@ -193,6 +192,110 @@ def test_static_resources(root: Path) -> None:
     assert_static_failure(escaped, "asset points outside the project folder")
 
 
+def test_static_source_contracts(root: Path) -> None:
+    """Static rules read the parsed page: <style> urls, comments, attribute order, counters per language, keys, CDN pins."""
+
+    def edited(name: str, surface: str, old: str, new: str, lang: str = "en", delivery: str = "local") -> Path:
+        project = root / name
+        run(sys.executable, ROOT / "scripts/scaffold.py", project, "--surface", surface, "--lang", lang, "--delivery", delivery)
+        index = project / "index.html"
+        text = index.read_text(encoding="utf-8")
+        assert old in text, f"{name}: no anchor {old}"
+        index.write_text(text.replace(old, new, 1), encoding="utf-8")
+        return project
+
+    def static_ok(project: Path) -> None:
+        run(sys.executable, CHECK_PROJECT, project, "--static-only")
+
+    styled = edited("style-url", "interface", "</head>", "<style>body{background:url(missing.png)}</style></head>")
+    assert_static_failure(styled, "broken local asset")
+    (styled / "missing.png").write_bytes((ROOT / "tests/fixtures/media/clip-poster.png").read_bytes())
+    static_ok(styled)
+
+    slide = '<section class="slide" data-slide-layout="statement" data-key="{key}"><div class="pad"><h2 class="slide-title">{body}</h2></div><p class="slide-number"></p></section>\n</div>'
+    commented = edited("video-comment", "slides", "\n</div>", "\n<!-- <video src=\"clip.mp4\"></video> -->" + slide.format(key="note", body="Note"))
+    static_ok(commented)
+
+    numeric = edited("numeric-key", "slides", "\n</div>", "\n" + slide.format(key="12", body="Twelve"))
+    assert_static_failure(numeric, "digits only")
+
+    qr = '<div data-qr="x" class="qr"><svg viewBox="0 0 1 1"><rect width="1" height="1" fill="#000"/></svg></div>'
+    reordered = edited("qr-order", "slides", "\n</div>", "\n" + slide.format(key="link", body="Link" + qr))
+    assert_static_failure(reordered, "currentColor")
+
+    for lang, value, expected in (
+        ("ru", "12,400", "reads as 12.4"),
+        ("en", "12,40", 'animates only "12"'),
+        ("ru", "1,234,567", 'animates only "1,234"'),
+        ("en", "12 400", "plain space"),
+        ("en", "12400", "no group separator"),
+    ):
+        counter = f'<span data-count>{value}</span>'
+        project = edited(f"count-{lang}-{len(value)}-{expected[:4].strip()}", "slides", "\n</div>", "\n" + slide.format(key="count", body="Count " + counter), lang=lang)
+        assert_static_failure(project, expected)
+    for lang, value in (("ru", "12 400"), ("ru", "2,5"), ("en", "12,400"), ("en", "2.4×")):
+        static_ok(edited(f"count-ok-{lang}-{len(value)}-{value[-1]}", "slides", "\n</div>", "\n" + slide.format(key="count", body=f"Count <span data-count>{value}</span>"), lang=lang))
+
+    unpinned = edited("cdn-unpinned", "interface", "</head>", '<script src="https://unpkg.com/lodash/lodash.min.js"></script></head>', delivery="web")
+    assert_static_failure(unpinned, "unpinned CDN asset")
+    pinned = edited("cdn-pinned", "interface", "</head>", '<script src="https://unpkg.com/lodash@4.17.21/lodash.min.js"></script></head>', delivery="web")
+    static_ok(pinned)
+    # The version must sit on the package segment, not on a file further down.
+    deep = edited("cdn-deep-version", "interface", "</head>", '<img src="https://unpkg.com/example/assets@1.2.3/icon.svg" alt=""></head>', delivery="web")
+    assert_static_failure(deep, "unpinned CDN asset")
+    combined = edited("cdn-combine", "interface", "</head>", '<script src="https://cdn.jsdelivr.net/combine/npm/lodash,npm/dayjs@1.11.10"></script></head>', delivery="web")
+    assert_static_failure(combined, "unpinned CDN asset")
+    sha = "0123456789abcdef0123456789abcdef01234567"
+    static_ok(edited("cdn-gh-sha", "interface", "</head>", f'<script src="https://cdn.jsdelivr.net/gh/user/repo@{sha}/x.js"></script></head>', delivery="web"))
+    # A resource hint loads nothing, so it needs no version.
+    hints = '<link rel="preconnect" href="https://unpkg.com"><link rel="dns-prefetch" href="https://cdn.jsdelivr.net"></head>'
+    static_ok(edited("cdn-hints", "interface", "</head>", hints, delivery="web"))
+
+    # Paint on the .qr element itself counts, and an <img class="qr"> is an image.
+    painted = '<svg class="qr" fill="currentColor" viewBox="0 0 1 1" data-qr="x"><rect width="1" height="1"/></svg>'
+    static_ok(edited("qr-svg-itself", "slides", "\n</div>", "\n" + slide.format(key="link", body="Link" + painted)))
+    image = '<img class="qr" src="qr.png" alt="QR">'
+    image_project = edited("qr-img-itself", "slides", "\n</div>", "\n" + slide.format(key="link", body="Link" + image))
+    (image_project / "qr.png").write_bytes((ROOT / "tests/fixtures/media/clip-poster.png").read_bytes())
+    assert_static_failure(image_project, "not <img>")
+
+    # Counters read the way deck.js readCounter() reads them, per language.
+    nbsp = " "
+    for english, value in ((True, "12,400 users"), (True, "1.5 s"), (True, "12,345.67"), (True, f"12{nbsp}400"),
+                           (False, "100.5"), (False, "12.34"), (False, "2,5 \u0441"), (False, f"12{nbsp}400 \u0447\u0435\u043b\u043e\u0432\u0435\u043a"), (False, f"12{nbsp}345,67")):
+        check_project_module.check_counter(value, english)
+    for english, value, expected in ((True, "12400 users", "no group separator"), (True, "1,5 s", 'animates only "1"'),
+                                     (True, "12 400 users", "plain space"), (True, "12400.5", "no group separator"),
+                                     (False, "12345.5", "no group separator"), (False, "12400,5 \u0441", "no group separator"),
+                                     (False, "12.345.678", 'animates only "12.345"'), (False, "12,400 \u0447\u0435\u043b\u043e\u0432\u0435\u043a", "reads as 12.4")):
+        try:
+            check_project_module.check_counter(value, english)
+        except AssertionError as failure:
+            assert expected in str(failure), f"counter {value!r}: expected {expected!r}, got {failure}"
+        else:
+            raise AssertionError(f"counter {value!r} passed, expected {expected!r}")
+    for lang, value in (("en", "12,400 users"), ("ru", "100.5")):
+        static_ok(edited(f"count-unit-{lang}", "slides", "\n</div>", "\n" + slide.format(key="count", body=f"Count <span data-count>{value}</span>"), lang=lang))
+
+
+def test_probe_without_json(root: Path) -> None:
+    """A probe that crashes with text on stdout fails as a check, with both streams in the message."""
+    project = root / "probe-crash"
+    run(sys.executable, ROOT / "scripts/scaffold.py", project, "--surface", "slides")
+
+    def crash(*arguments: object) -> None:
+        raise subprocess.CalledProcessError(2, list(map(str, arguments)), output="Segmentation fault\n", stderr="node trace\n")
+
+    with patch.object(check_project_module, "run", side_effect=crash):
+        try:
+            check_project_module.check_deck(project / "index.html", "render")
+        except AssertionError as failure:
+            assert "Segmentation fault" in str(failure) and "node trace" in str(failure), f"the probe failure lost its output: {failure}"
+        else:
+            raise AssertionError("a probe without a JSON report passed")
+    print("✓ a probe without a JSON report fails as a check")
+
+
 def test_delivery_and_bundle(root: Path) -> None:
     web = root / "delivery-web"
     run(sys.executable, ROOT / "scripts/scaffold.py", web, "--surface", "interface", "--title", "Web", "--delivery", "web")
@@ -346,7 +449,7 @@ def test_deck_keeps_no_break_space(root: Path) -> None:
     html = index.read_text(encoding="utf-8")
     html = html.replace('<h1 class="type-hero">', '<h1 class="type-hero">Path to&nbsp;result ', 1)
     index.write_text(html.replace("</body>", "<script>addEventListener('load',()=>setTimeout(()=>{document.title='ready'},300))</script></body>", 1), encoding="utf-8")
-    dom = BrowserSession.shared().dump(index.as_uri(), 1280, 720, "ready")
+    dom = BrowserSession.shared().dump(index.as_uri(), 1280, 720, re.search(r"<title>([^<]*)</title>", html).group(1))
     words = re.findall(r'<span class="word"><span>([^<]*)</span></span>', dom)
     assert {"to&nbsp;result", "to\u00a0result"} & set(words), f"deck.js split a no-break space between words: {words[:6]}"
 
@@ -362,6 +465,20 @@ def test_project_check_rejects_demoted_title(root: Path) -> None:
         index.write_text(page.replace("SIZE", size), encoding="utf-8")
         counts = [result["headingScaleCount"] for result in check_project_module.probe_all(index, "interface")]
         assert all((count > 0) == broken for count in counts), f"the validator misjudged an h2 of {size} under a 24px h1: {counts}"
+
+
+def test_project_check_rejects_stuck_heading(root: Path) -> None:
+    project = root / "stuck-heading"
+    project.mkdir()
+    index = project / "index.html"
+    # The page reset .body ul outweighs .cards, so the list loses its top margin.
+    page = '''<!doctype html><html lang="en" data-theme="dark"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<style>body{margin:0}h1,h2{margin:0;font-size:24px;line-height:1.25}h1{margin-bottom:16px}.body ul{margin:0 0 12px}.cards{margin-top:16px}</style>
+<main class="body" data-craft-layout="interface"><h1>Samples</h1><h2>Catalogs</h2><ul class="cards" STYLE><li>Interface catalog</li></ul></main></html>'''
+    for style, broken in (("", True), ('style="margin-top:16px"', False)):
+        index.write_text(page.replace("STYLE", style), encoding="utf-8")
+        counts = [result["stuckCount"] for result in check_project_module.probe_all(index, "interface")]
+        assert all((count > 0) == broken for count in counts), f"the validator misjudged a heading gap ({style or 'no gap'}): {counts}"
 
 
 def test_catalog_visual_quality() -> None:
@@ -587,6 +704,8 @@ def main() -> None:
         test_scaffold_inputs(root)
         test_catalog_favicons()
         test_static_resources(root)
+        test_static_source_contracts(root)
+        test_probe_without_json(root)
         test_delivery_and_bundle(root)
         test_project_check_batches_browser(root)
         test_deck_target_desktop(outputs["slides-deck"], root)
@@ -594,6 +713,7 @@ def main() -> None:
         test_project_check_rejects_detached_page_tabs(root)
         test_project_check_finds_overlaps_below_the_fold(root)
         test_project_check_rejects_demoted_title(root)
+        test_project_check_rejects_stuck_heading(root)
         test_code_block_in_prose_has_one_frame(root)
         test_deck_keeps_no_break_space(root)
         test_dump_probe_isolated(root)
@@ -604,7 +724,7 @@ def main() -> None:
         test_catalog_visual_quality()
         test_slide_source("slides-deck", outputs["slides-deck"] / "index.html", root, 1)
         test_slide_source("slides-catalog", CATALOG / "slides" / "index.html", root, MANIFEST["surfaces"]["slides"]["catalogPages"])
-        test_slide_source("slides-case-study", CATALOG / "slides" / "case-study.html", root, 8)
+        test_slide_source("slides-case-study", CATALOG / "slides" / "case-study.html", root, 14)
         for output in outputs.values():
             run(sys.executable, ROOT / "scripts/check_project.py", output)
         print("Done: starters, public catalogs and the project validator checked in Chromium and PDF")

@@ -1,5 +1,43 @@
 # Changelog
 
+## 1.2.0
+
+### Skill
+
+- `compose.py --list-placeholders` covers the seven layouts with no fragment and names the catalog example to copy. `authoring.md` lists them.
+- A slide key made only of digits is rejected, because `#12` opens page twelve.
+- A heading owns the gap under it. `references/interfaces/layout.md` says so, and the page check fails a heading that sits on the block below.
+
+### Slides
+
+- The sample decks are about Craft slides: `case-study` shows how a deck gets built, `delivery-demo` how one deck is presented, shared, printed and checked. The site and the README list catalogs and showcases as separate groups.
+- Clicking video controls, a label or a summary no longer advances the slide.
+- Counters drop their fixed size after counting, so numbers reflow after a resize or full screen.
+- Grid and strip overviews open about 30 times faster on long decks: off-screen tiles skip layout.
+- Line splitting and counters read every size first and write after, so a step costs 2 layouts instead of up to 9.
+- Bar, column and wipe reveals animate transforms instead of width, height and left. Stacked columns still animate height.
+- Images in the catalogs and the `MEDIA` example load lazily from the markup. The late runtime fallback is gone.
+- New decks no longer ship highlight.js. The `code` fragment adds it, and `compose.py` puts dependency scripts before `deck.js`.
+- `code-source.js` is gone: no deck loaded it.
+- A step in a long deck updates only the page that closes and the page that opens, and video prewarming looks only at pages near the open one.
+
+### Checks and tooling
+
+- `compose.py` and `scaffold.py` fill placeholders in one pass, so a value that contains a placeholder name in double braces stays text.
+- `check_project.py` checks `url()` in `<style>` blocks, ignores videos inside comments, finds `.qr` with any attribute order, reads counters the way `deck.js` does for the deck language, and requires a pinned version on CDN URLs. The version must sit on the package or repository segment (`pkg@1.2.3`, `gh/user/repo@sha`, each item of a jsDelivr `/combine/`), and `preconnect` links are skipped. The rule lives in `craft.json`, and the deck probe applies the same one to runtime requests.
+- The page check no longer writes a file next to your page, and it catches low contrast in `oklch()` and `color-mix()` colors.
+- `deck_map.py` counts `<img class="frag">` and other void reveal steps, so its page numbers match the deck.
+- `deck_probe.mjs` exits non-zero when a deck fails, waits on conditions instead of fixed sleeps, and accepts slow clips such as `data-playback-rate="0.25"`.
+- Chromium starts when `TMPDIR` is long, reports why it failed, is found in macOS and Windows install folders, and leaves no profile behind. The viewports and the Chromium names live once in `craft.json`.
+- `make check` runs in under a second instead of 3.6 s. `check_project.py --full` on the catalog deck takes 15 s instead of 29 s, `make test` about 19 s instead of 31 s. The tests share one Chromium.
+- `build.py`, `pages.py` and `release.py` refuse to delete the checkout or a folder they did not create. `release.py --name` takes one folder name only.
+- `craft-complete.zip` includes `bundle.py`. Archives are byte-identical across operating systems and checkout line endings (`.gitattributes` keeps LF), and CI checks the tag against `craft.json` and tests the archives before publishing.
+- `bundle.py` parses HTML. It keeps page links, `defer` and `type="module"`, drops fonts the page never uses (character references count as text), strips CSS comments in linked and inline styles, and stops with a clear message on a missing asset. With highlight.js out of the starter, a bundled starter deck shrinks from 387 KB to 194 KB.
+- CI runs its browser stages as parallel jobs, and the visual comparison reuses that run's renders.
+- The CSS audit counts a class as documented only where the docs write it as a class, not where the same word appears in prose.
+- `make test-release` takes about 7 s instead of 13 s: it shares one browser and runs the catalog checks in the background.
+- Every review shot names its theme and deck shots use static motion, so a render no longer depends on the system color scheme or on where the cover lanes have drifted. The visual comparison passes locally again.
+
 ## 1.1.1
 
 ### Skill

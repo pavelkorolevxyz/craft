@@ -3,129 +3,161 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Craft · One file, four modes</title>
+<title>Craft · Stage, phone and paper</title>
 <link rel="icon" href="../../assets/shared/favicon-slides.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../assets/shared/tokens.css?v=1.1.1">
-<link rel="stylesheet" href="../../assets/slides/base.css?v=1.1.1">
-<link rel="stylesheet" href="../../assets/slides/theme.css?v=1.1.1">
+<link rel="stylesheet" href="../../assets/shared/tokens.css?v=1.2.0">
+<link rel="stylesheet" href="../../assets/slides/base.css?v=1.2.0">
+<link rel="stylesheet" href="../../assets/slides/theme.css?v=1.2.0">
+<style>
+  /* Local composition for the phone-taps slide: one landscape phone screen
+     split into the three tap zones deck.js reads. */
+  .tap-zones {
+    flex: 1; min-height: 0; margin-top: 4cqh;
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    border: var(--rule) solid var(--edge);
+  }
+  .tap-zones > div { display: grid; place-items: center; }
+  .tap-zones > div + div { border-left: var(--rule) solid var(--line); }
+</style>
 </head>
 <body>
 <div class="deck">
 <div class="slides">
 
-  <section class="slide s-title-card surface-accent" data-slide-layout="title" data-key="title">
-    <div class="pad">
-      <h1 class="type-hero">One file. Four modes.</h1>
-      <p class="type-note">How a Craft deck holds up in presenting, recording, overview and print</p>
+<section class="slide s-cover surface-accent" data-slide-layout="cover" data-key="cover">
+  <svg class="lanes" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M-550 1000L0-100 M-450 1000L100-100 M-350 1000L200-100 M-250 1000L300-100 M-150 1000L400-100 M-50 1000L500-100 M50 1000L600-100 M150 1000L700-100 M250 1000L800-100 M350 1000L900-100 M450 1000L1000-100 M550 1000L1100-100 M650 1000L1200-100 M750 1000L1300-100 M850 1000L1400-100 M950 1000L1500-100 M1050 1000L1600-100 M1150 1000L1700-100 M1250 1000L1800-100 M1350 1000L1900-100 M1450 1000L2000-100 M1550 1000L2100-100"/>
+  </svg>
+  <div class="pad"><h1 class="type-hero">Stage, phone and paper</h1></div>
+  <p class="byline">Pavel Korolev</p>
+  <p class="slide-number"></p>
+</section>
+<section class="slide" data-slide-layout="list" data-key="plan">
+  <div class="pad">
+    <p class="slide-title">Plan</p>
+    <ul class="bullets"><li class="frag" data-n="01"><div><strong>Presenting</strong></div></li><li class="frag" data-n="02"><div><strong>Sharing</strong></div></li><li class="frag" data-n="03"><div><strong>Checking</strong></div></li></ul>
+  </div>
+  <p class="slide-number"></p>
+</section>
+<section class="slide s-section" data-slide-layout="section" data-key="presenting">
+  <svg class="lanes" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M-550 1000L0-100 M-450 1000L100-100 M-350 1000L200-100 M-250 1000L300-100 M-150 1000L400-100 M-50 1000L500-100 M50 1000L600-100 M150 1000L700-100 M250 1000L800-100 M350 1000L900-100 M450 1000L1000-100 M550 1000L1100-100 M650 1000L1200-100 M750 1000L1300-100 M850 1000L1400-100 M950 1000L1500-100 M1050 1000L1600-100 M1150 1000L1700-100 M1250 1000L1800-100 M1350 1000L1900-100 M1450 1000L2000-100 M1550 1000L2100-100"/>
+  </svg>
+  <div class="jersey">01</div>
+  <div class="pad"><h2 class="type-hero">Presenting</h2></div>
+  <p class="slide-number"></p>
+</section>
+<section class="slide" data-slide-layout="table" data-key="keys">
+  <div class="pad">
+    <p class="slide-title">Every button on the panel has a key</p>
+    <table class="data-table">
+      <caption>Keyboard shortcuts in a Craft deck</caption>
+      <thead><tr><th>Key</th><th>Action</th></tr></thead>
+      <tbody><tr><td>Arrows, Space</td><td>Next or previous page</td></tr><tr><td>Digits</td><td>Go to a page by number</td></tr><tr><td>G</td><td>Grid of all pages</td></tr><tr><td>L</td><td>Strip, press again to turn it</td></tr><tr><td>F</td><td>Full screen</td></tr><tr><td>T</td><td>Light or dark theme, kept by the browser</td></tr><tr><td>M</td><td>Motion on or off until a reload</td></tr><tr><td>H</td><td>Show or hide the panel</td></tr></tbody>
+    </table>
+  </div>
+  <p class="slide-number"></p>
+</section>
+<section class="slide" data-slide-layout="list" data-key="clicker">
+  <div class="pad">
+    <p class="slide-title">A clicker works whatever keys it sends</p>
+    <ul class="plain-list"><li><div><strong>Arrow keys, Page Up and Page Down</strong></div></li><li class="frag"><div><strong>Alt with an arrow key</strong></div></li><li class="frag"><div><strong>Browser Back and Forward keys</strong></div></li><li class="frag"><div><strong>Mouse side buttons</strong></div></li></ul>
+  </div>
+  <p class="slide-number"></p>
+</section>
+<section class="slide" data-slide-layout="figure" data-composition="local" data-local-reason="Three zones of one phone screen side by side. The point is where each zone sits on the screen, and a list or bento loses that" data-key="phone-taps">
+  <div class="pad">
+    <p class="slide-title">On a phone, a tap acts by where it lands</p>
+    <div class="tap-zones">
+      <div><p class="type-heading">Back</p></div>
+      <div><p class="type-heading">Panel</p></div>
+      <div><p class="type-heading">Forward</p></div>
     </div>
-    <p class="slide-number"></p>
-  </section>
-
-  <section class="slide s-statement" data-slide-layout="statement" data-key="problem">
-    <div class="pad">
-      <h2 class="type-hero">A slide is not done while it only works <u>in the author's window</u></h2>
+  </div>
+  <p class="slide-number"></p>
+</section>
+<section class="slide s-section" data-slide-layout="section" data-key="sharing">
+  <svg class="lanes" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M-550 1000L0-100 M-450 1000L100-100 M-350 1000L200-100 M-250 1000L300-100 M-150 1000L400-100 M-50 1000L500-100 M50 1000L600-100 M150 1000L700-100 M250 1000L800-100 M350 1000L900-100 M450 1000L1000-100 M550 1000L1100-100 M650 1000L1200-100 M750 1000L1300-100 M850 1000L1400-100 M950 1000L1500-100 M1050 1000L1600-100 M1150 1000L1700-100 M1250 1000L1800-100 M1350 1000L1900-100 M1450 1000L2000-100 M1550 1000L2100-100"/>
+  </svg>
+  <div class="jersey">02</div>
+  <div class="pad"><h2 class="type-hero">Sharing</h2></div>
+  <p class="slide-number"></p>
+</section>
+<section class="slide s-comparison" data-slide-layout="comparison" data-key="links">
+  <div class="comparison-split">
+    <div class="comparison-side is-before"><p class="comparison-title">Page number</p><div class="comparison-body"><p class="comparison-label">Link</p><p class="comparison-value">#4</p><ul class="comparison-points plain-list"><li><span>Today opens the plan with two chapters</span></li><li><span>After a new slide before it, opens one step earlier</span></li><li><span>Comes from the address bar</span></li></ul></div></div>
+    <div class="comparison-side is-after frag"><p class="comparison-title">Slide key</p><div class="comparison-body"><p class="comparison-label">Link</p><p class="comparison-value">#plan/2</p><ul class="comparison-points plain-list"><li><span>Today opens the plan with two chapters</span></li><li><span>After a new slide before it, opens the same step</span></li><li><span>Typed by hand from the slide key</span></li></ul></div></div>
+  </div>
+  <p class="slide-number"></p>
+</section>
+<section class="slide" data-slide-layout="table" data-key="views">
+  <div class="pad">
+    <p class="slide-title">A link can also choose the view</p>
+    <table class="data-table">
+      <caption>URL parameters a Craft deck reads</caption>
+      <thead><tr><th>Parameter</th><th>Opens</th></tr></thead>
+      <tbody><tr><td><code>?view=grid</code></td><td>The grid of all pages</td></tr><tr><td><code>?view=strip</code></td><td>The strip of pages</td></tr><tr><td><code>?theme=light</code></td><td>Light theme, over the saved choice</td></tr><tr><td><code>?motion=static</code></td><td>Final frames with no motion</td></tr><tr><td><code>?reveal=final</code></td><td>Only the last step of each slide</td></tr></tbody>
+    </table>
+  </div>
+  <p class="slide-number"></p>
+</section>
+<section class="slide" data-slide-layout="metrics" data-key="print">
+  <div class="pad">
+    <p class="slide-title">Every reveal step prints as its own PDF page</p>
+    <div class="scoreboard">
+      <div><div><div class="v type-metric" data-count>15</div><div class="k">source slides in this file</div></div></div>
+      <div><div class="frag"><div class="v type-metric" data-count>24</div><div class="k">PDF pages, one per step</div></div></div>
+      <div><div class="frag"><div class="v type-metric" data-count>15</div><div class="k">PDF pages with ?reveal=final</div></div></div>
     </div>
-    <p class="slide-number"></p>
-  </section>
+  </div>
+  <p class="slide-number"></p>
+</section>
+<section class="slide s-section" data-slide-layout="section" data-key="checking">
+  <svg class="lanes" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M-550 1000L0-100 M-450 1000L100-100 M-350 1000L200-100 M-250 1000L300-100 M-150 1000L400-100 M-50 1000L500-100 M50 1000L600-100 M150 1000L700-100 M250 1000L800-100 M350 1000L900-100 M450 1000L1000-100 M550 1000L1100-100 M650 1000L1200-100 M750 1000L1300-100 M850 1000L1400-100 M950 1000L1500-100 M1050 1000L1600-100 M1150 1000L1700-100 M1250 1000L1800-100 M1350 1000L1900-100 M1450 1000L2000-100 M1550 1000L2100-100"/>
+  </svg>
+  <div class="jersey">03</div>
+  <div class="pad"><h2 class="type-hero">Checking</h2></div>
+  <p class="slide-number"></p>
+</section>
+<section class="slide" data-slide-layout="code" data-key="check-run">
+  <div class="pad">
+    <p class="slide-title">One command opens every page at three widths</p>
+    <pre class="code code-run" data-language="bash" data-run-commands="1"><code>python3 scripts/check_project.py talk --full
+✓ static contracts: slides
+✓ Chromium: 1440, 390, 320 px, theme and accessibility
+✓ deck states: 24 pages, 15 slides, PDF 24 and 15 pages</code></pre>
+  </div>
+  <p class="slide-number"></p>
+</section>
+<section class="slide" data-slide-layout="code" data-key="desktop-only">
+  <div class="pad">
+    <p class="slide-title">A deck for a projector can skip the phone widths</p>
+    <pre class="code" data-language="html" data-highlight-lines="1"><code>&lt;div class=&quot;deck&quot; data-target=&quot;desktop&quot;&gt;
+  &lt;div class=&quot;slides&quot;&gt;
+    &lt;section class=&quot;slide&quot; data-key=&quot;cover&quot;&gt;</code></pre>
+  </div>
+  <p class="slide-number"></p>
+</section>
+<section class="slide s-statement surface-accent" data-slide-layout="statement" data-key="takeaway">
+  <div class="pad">
+    <h2 class="type-hero">After a green check I still <u>look at every&nbsp;frame</u></h2>
+  </div>
+  <p class="slide-number"></p>
+</section>
+<section class="slide s-end" data-slide-layout="end" data-key="end">
+  <div class="pad">
+    <h2 class="type-hero">Thank you</h2>
+    <div class="qr-link">
+  <div class="qr"><svg viewBox="0 0 33 33" role="img" aria-label="QR: https://github.com/pavelkorolevxyz/craft" data-qr="https://github.com/pavelkorolevxyz/craft" shape-rendering="crispEdges"><path fill="none" stroke="currentColor" d="M2 2.5h7M10 2.5h1M12 2.5h2M15 2.5h1M19 2.5h2M24 2.5h7M2 3.5h1M8 3.5h1M10 3.5h1M12 3.5h3M16 3.5h1M18 3.5h1M21 3.5h2M24 3.5h1M30 3.5h1M2 4.5h1M4 4.5h3M8 4.5h1M10 4.5h2M15 4.5h1M18 4.5h1M22 4.5h1M24 4.5h1M26 4.5h3M30 4.5h1M2 5.5h1M4 5.5h3M8 5.5h1M13 5.5h3M18 5.5h2M24 5.5h1M26 5.5h3M30 5.5h1M2 6.5h1M4 6.5h3M8 6.5h1M10 6.5h5M16 6.5h1M18 6.5h1M20 6.5h2M24 6.5h1M26 6.5h3M30 6.5h1M2 7.5h1M8 7.5h1M12 7.5h1M14 7.5h1M19 7.5h1M22 7.5h1M24 7.5h1M30 7.5h1M2 8.5h7M10 8.5h1M12 8.5h1M14 8.5h1M16 8.5h1M18 8.5h1M20 8.5h1M22 8.5h1M24 8.5h7M14 9.5h2M17 9.5h2M20 9.5h3M2 10.5h1M5 10.5h6M16 10.5h1M18 10.5h2M21 10.5h1M23 10.5h1M26 10.5h1M28 10.5h3M2 11.5h3M7 11.5h1M12 11.5h1M16 11.5h6M23 11.5h1M25 11.5h2M28 11.5h2M5 12.5h1M7 12.5h3M12 12.5h2M15 12.5h1M17 12.5h1M20 12.5h1M22 12.5h1M25 12.5h2M28 12.5h1M2 13.5h2M6 13.5h1M9 13.5h1M13 13.5h2M17 13.5h3M23 13.5h3M27 13.5h1M30 13.5h1M3 14.5h1M6 14.5h3M10 14.5h1M12 14.5h2M21 14.5h1M24 14.5h2M30 14.5h1M3 15.5h1M9 15.5h1M11 15.5h1M13 15.5h1M15 15.5h1M17 15.5h4M24 15.5h7M3 16.5h2M6 16.5h3M10 16.5h2M13 16.5h1M15 16.5h3M19 16.5h1M21 16.5h4M26 16.5h1M28 16.5h1M30 16.5h1M3 17.5h1M6 17.5h1M9 17.5h1M14 17.5h1M16 17.5h1M18 17.5h1M21 17.5h1M25 17.5h2M28 17.5h1M30 17.5h1M5 18.5h1M8 18.5h2M11 18.5h2M16 18.5h1M18 18.5h1M21 18.5h3M27 18.5h1M2 19.5h1M4 19.5h3M9 19.5h1M11 19.5h1M14 19.5h2M17 19.5h1M19 19.5h1M21 19.5h1M26 19.5h1M28 19.5h2M2 20.5h7M12 20.5h1M17 20.5h2M20 20.5h2M26 20.5h2M30 20.5h1M2 21.5h6M9 21.5h1M13 21.5h2M16 21.5h1M20 21.5h2M24 21.5h1M27 21.5h2M2 22.5h2M5 22.5h2M8 22.5h2M11 22.5h1M14 22.5h3M19 22.5h1M22 22.5h8M10 23.5h1M12 23.5h2M16 23.5h2M19 23.5h2M22 23.5h1M26 23.5h2M2 24.5h7M10 24.5h1M12 24.5h1M14 24.5h1M16 24.5h2M21 24.5h2M24 24.5h1M26 24.5h2M2 25.5h1M8 25.5h1M10 25.5h1M12 25.5h1M14 25.5h1M16 25.5h2M19 25.5h1M21 25.5h2M26 25.5h1M30 25.5h1M2 26.5h1M4 26.5h3M8 26.5h1M10 26.5h2M14 26.5h4M21 26.5h7M29 26.5h1M2 27.5h1M4 27.5h3M8 27.5h1M10 27.5h4M17 27.5h4M23 27.5h1M30 27.5h1M2 28.5h1M4 28.5h3M8 28.5h1M12 28.5h1M15 28.5h3M22 28.5h2M25 28.5h2M28 28.5h3M2 29.5h1M8 29.5h1M13 29.5h3M20 29.5h1M24 29.5h2M27 29.5h2M30 29.5h1M2 30.5h7M10 30.5h1M12 30.5h1M14 30.5h4M21 30.5h2M24 30.5h1M26 30.5h1"/></svg></div>
+  <a href="https://github.com/pavelkorolevxyz/craft"><p class="where">github.com/pavelkorolevxyz/craft</p></a>
+</div>
 
-  <section class="slide" data-slide-layout="metrics" data-key="metrics">
-    <div class="pad">
-      <p class="slide-title">The automated check opens the deck at three widths</p>
-      <div class="scoreboard">
-        <div><div><div class="v type-metric" data-count>1440</div><div class="k">wide screen, px</div></div></div>
-        <div><div><div class="v type-metric" data-count>390</div><div class="k">mobile recording, px</div></div></div>
-        <div><div><div class="v type-metric" data-count>320</div><div class="k">smallest reference width, px</div></div></div>
-      </div>
-      <p class="type-note">Source: <code>scripts/check_project.py</code>, the <code>VIEWPORTS</code> constant.</p>
-    </div>
-    <p class="slide-number"></p>
-  </section>
-
-  <section class="slide s-flow" data-slide-layout="flow" data-key="pipeline">
-    <div class="pad">
-      <p class="slide-title">One markup, several views</p>
-      <div class="flow place-fill">
-        <div class="flow-node"><strong>Source slide</strong></div>
-        <div class="flow-step frag">
-          <b class="flow-arrow" aria-hidden="true"></b>
-          <!-- A permanent accent on the mechanism that creates both views.
-               It is the subject of the claim and the note below, not the current step. -->
-          <div class="flow-node flow-node--accent"><strong>Deck script</strong></div>
-        </div>
-        <div class="flow-step frag">
-          <b class="flow-arrow" aria-hidden="true"></b>
-          <div class="flow-node"><strong>Screen page</strong></div>
-        </div>
-        <div class="flow-step flow-step--down frag">
-          <b class="flow-arrow flow-arrow--down" aria-hidden="true"></b>
-          <div class="flow-node"><strong>Print page</strong></div>
-        </div>
-      </div>
-      <p class="type-note">The deck mechanics set the active page, expand fragments and prepare print.</p>
-    </div>
-    <p class="slide-number"></p>
-  </section>
-
-  <section class="slide" data-slide-layout="code" data-key="config">
-    <div class="pad">
-      <p class="slide-title">The reveal step stays part of the source slide</p>
-      <pre class="code" data-language="html" data-highlight-lines="4"><code>&lt;section class="slide" data-slide-layout="list"&gt;
-  &lt;h2 class="slide-title"&gt;Argument&lt;/h2&gt;
-  &lt;p class="frag"&gt;The first piece of evidence appears after the title.&lt;/p&gt;
-  &lt;p class="frag"&gt;The second appears on the next step.&lt;/p&gt;
-&lt;/section&gt;</code></pre>
-      <p class="type-note">In print each step becomes its own page, with no duplicated HTML.</p>
-    </div>
-    <p class="slide-number"></p>
-  </section>
-
-  <section class="slide s-statement surface-accent" data-slide-layout="statement" data-key="decision">
-    <div class="pad">
-      <h2 class="type-hero">1 source slide + 3 fragments = <u>4 pages</u></h2>
-    </div>
-    <p class="slide-number"></p>
-  </section>
-
-  <section class="slide" data-slide-layout="list" data-key="checklist">
-    <div class="pad">
-      <p class="slide-title">The machine catches breakage you can measure</p>
-      <ul class="bullets">
-        <li class="frag" data-n="01"><div><strong>External and missing resources</strong><small>HTML, CSS, images, video and fonts.</small></div></li>
-        <li class="frag" data-n="02"><div><strong>Horizontal overflow</strong><small>At every reference width.</small></div></li>
-        <li class="frag" data-n="03"><div><strong>Controls without an accessible name</strong><small>Buttons, links and input fields.</small></div></li>
-        <li class="frag" data-n="04"><div><strong>Broken theme and print</strong><small>Chromium checks theme switching and PDF output.</small></div></li>
-      </ul>
-    </div>
-    <p class="slide-number"></p>
-  </section>
-
-  <section class="slide" data-slide-layout="table" data-key="environments">
-    <div class="pad">
-      <p class="slide-title" id="delivery-human-title">A person still has to look at the composition</p>
-      <table class="data-table" aria-labelledby="delivery-human-title delivery-human-caption">
-        <caption id="delivery-human-caption">Manual deck review by mode</caption>
-        <thead><tr><th>Mode</th><th>What to check</th><th>Main risk</th></tr></thead>
-        <tbody>
-          <tr><td>Presenting</td><td>Reading from a distance</td><td>Small labels</td></tr>
-          <tr><td>Recording</td><td>Narrow 390 px area</td><td>Lost detail</td></tr>
-          <tr><td>Overview</td><td>Grid and strip</td><td>Weak story rhythm</td></tr>
-          <tr data-total><td>PDF</td><td>Every print page</td><td>Clipping and empty frames</td></tr>
-        </tbody>
-      </table>
-      <p class="type-note">The validator confirms the contract. It does not judge the composition by eye.</p>
-    </div>
-    <p class="slide-number"></p>
-  </section>
-
-  <section class="slide s-end" data-slide-layout="end" data-key="end">
-    <div class="pad">
-      <h2 class="type-hero">Show one file. Check four modes.</h2>
-      <p class="handle">Craft</p>
-      <p><a class="where" href="../../references/slides/authoring.md">Open the build rules →</a></p>
-    </div>
-    <p class="slide-number"></p>
-  </section>
-
+  </div>
+  <p class="byline">Pavel Korolev <span class="byline__event"></span></p>
+  <p class="slide-number"></p>
+</section>
 </div>
 </div>
 
@@ -146,9 +178,9 @@
 </div>
 <div class="help-reveal-zone"><button class="help-reveal" type="button" aria-label="Show controls"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 14 5-5 5 5M5 19h14"/></svg><span class="shortcut-key" aria-hidden="true">H</span></button></div>
 
-<script src="../../assets/slides/vendor/highlight.min.js?v=1.1.1"></script>
-<script src="../../assets/slides/code-highlight.js?v=1.1.1"></script>
-<script src="../../assets/slides/deck.js?v=1.1.1"></script>
-<script src="../../assets/slides/media.js?v=1.1.1"></script>
+<script src="../../assets/slides/vendor/highlight.min.js?v=1.2.0"></script>
+<script src="../../assets/slides/code-highlight.js?v=1.2.0"></script>
+<script src="../../assets/slides/deck.js?v=1.2.0"></script>
+<script src="../../assets/slides/media.js?v=1.2.0"></script>
 </body>
 </html>

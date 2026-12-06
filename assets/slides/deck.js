@@ -60,6 +60,16 @@
   }
   const statusLabels = { draft: labels.draft, skip: labels.skip };
 
+  // A click on one of these belongs to the element, not to the deck. A
+  // video counts only with controls: a demo without them is part of the
+  // slide, and a click on it moves forward like a click on empty space.
+  const INTERACTIVE = [
+    'a', 'button', 'input', 'select', 'textarea', 'label', 'summary',
+    'video[controls]', 'audio', 'iframe', 'object', 'embed',
+    '[contenteditable]:not([contenteditable="false"])',
+    '[role="button"]', '[role="link"]', '[role="checkbox"]', '[role="switch"]', '[role="slider"]', '[role="tab"]',
+  ].join(', ');
+
   function splitWords(heading) {
     const walker = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
     const nodes = [];
@@ -90,11 +100,15 @@
 
   // Number the visual lines of split text on the page being shown. The
   // count runs through the heading and its note, so the note follows.
+  // All positions are read before the first write. A write between two
+  // reads would make the browser recompute styles for every word.
   function markLines(page) {
+    const words = [...page.querySelectorAll('.word')];
+    const tops = words.map((word) => Math.round(word.getBoundingClientRect().top));
     let line = -1;
     let top = null;
-    page.querySelectorAll('.word').forEach((word) => {
-      const y = Math.round(word.getBoundingClientRect().top);
+    words.forEach((word, index) => {
+      const y = tops[index];
       if (top === null || Math.abs(y - top) > 4) {
         line += 1;
         top = y;
@@ -305,45 +319,33 @@
   );
   const runningCounters = new Map();
 
-  // data-count keeps the final value in HTML for print, screenshots and
-  // direct links. On a forward reveal only the first number in the text
-  // changes, so the unit and the number format stay as the author wrote them.
-  // In English documents (lang empty or "en*") a comma groups thousands
-  // ("12,400") and "." is the decimal mark. Other languages use a comma as
-  // the decimal mark and a space between groups. A no-break or narrow
-  // no-break space groups digits in both cases.
-  function animateCounter(element) {
-    if (!motionActive()) return;
+  // The counter changes these inline styles while it runs and gives them
+  // back when it ends. A box frozen at the old width would clip the final
+  // text after a resize or a switch to full screen.
+  const counterStyles = ['white-space', 'display', 'inline-size', 'text-align', 'justify-self'];
 
+  // Reads only: parse the number and measure the final text. Every counter
+  // of a step is read before any of them is written, so the browser lays
+  // out the page once per step instead of once per counter.
+  function readCounter(element) {
     const finalText = element.textContent;
     const lang = (document.documentElement.lang || '').toLowerCase();
     const english = !lang || lang.startsWith('en');
     const match = finalText.match(english
-      ? /-?\d{1,3}(?:[,\u00a0\u202f]\d{3})+(?:\.\d+)?|-?\d+(?:\.\d+)?/
-      : /-?\d(?:[\d\u00a0\u202f ]*\d)?(?:[.,]\d+)?/);
-    if (!match) return;
+      ? /-?\d{1,3}(?:[,  ]\d{3})+(?:\.\d+)?|-?\d+(?:\.\d+)?/
+      : /-?\d(?:[\d   ]*\d)?(?:[.,]\d+)?/);
+    if (!match) return null;
 
     const token = match[0];
-    const groupPattern = english ? /[,\u00a0\u202f]/ : /[\u00a0\u202f ]/;
+    const groupPattern = english ? /[,  ]/ : /[   ]/;
     const digits = token.replace(new RegExp(groupPattern.source, 'g'), '');
     const target = Number(english ? digits : digits.replace(',', '.'));
-    if (!Number.isFinite(target) || target === 0) return;
+    if (!Number.isFinite(target) || target === 0) return null;
 
     const decimalMark = english
       ? (token.includes('.') ? '.' : '')
       : token.includes(',') ? ',' : token.includes('.') ? '.' : '';
-    const decimals = decimalMark ? token.split(decimalMark)[1].length : 0;
-    const groupMark = token.match(groupPattern)?.[0] ?? '';
     const durationValue = Number(element.dataset.countDuration);
-    const duration = Number.isFinite(durationValue) && durationValue >= 0
-      ? Math.min(durationValue, 10_000)
-      : 900;
-    const prefix = finalText.slice(0, match.index);
-    const suffix = finalText.slice(match.index + token.length);
-
-    if (!element.hasAttribute('aria-label')) {
-      element.setAttribute('aria-label', finalText.trim());
-    }
 
     // Reserve the width of the final text without padding missing digits
     // with visible zeros. The right edge of the number stays in place.
@@ -351,6 +353,52 @@
     range.selectNodeContents(element);
     const finalWidth = Math.ceil(range.getBoundingClientRect().width);
     range.detach();
+    const styles = finalWidth ? getComputedStyle(element) : null;
+
+    return {
+      element,
+      finalText,
+      target,
+      decimalMark,
+      decimals: decimalMark ? token.split(decimalMark)[1].length : 0,
+      groupMark: token.match(groupPattern)?.[0] ?? '',
+      duration: Number.isFinite(durationValue) && durationValue >= 0 ? Math.min(durationValue, 10_000) : 900,
+      prefix: finalText.slice(0, match.index),
+      suffix: finalText.slice(match.index + token.length),
+      finalWidth,
+      placement: styles?.justifySelf,
+      alignment: styles?.textAlign,
+    };
+  }
+
+  function restoreCounter(element, state) {
+    element.textContent = state.finalText;
+    counterStyles.forEach((name, index) => {
+      const saved = state.saved[index];
+      if (saved.value) element.style.setProperty(name, saved.value, saved.priority);
+      else element.style.removeProperty(name);
+    });
+  }
+
+  // Writes only, from what readCounter measured.
+  function startCounter(plan) {
+    const {
+      element, finalText, target, decimalMark, decimals, groupMark,
+      duration, prefix, suffix, finalWidth, placement, alignment,
+    } = plan;
+
+    if (!element.hasAttribute('aria-label')) {
+      element.setAttribute('aria-label', finalText.trim());
+    }
+
+    const state = {
+      frameId: 0,
+      finalText,
+      saved: counterStyles.map((name) => ({
+        value: element.style.getPropertyValue(name),
+        priority: element.style.getPropertyPriority(name),
+      })),
+    };
     // An intermediate value never wraps to a second line, even if the
     // source uses a plain space as the group separator.
     element.style.whiteSpace = 'nowrap';
@@ -363,9 +411,6 @@
       // center and holds the center. A value in a row or a table is
       // right-aligned and holds the right edge. A large metric and a
       // comparison number start at the left margin and grow to the right.
-      const styles = getComputedStyle(element);
-      const placement = styles.justifySelf;
-      const alignment = styles.textAlign;
       if (placement === 'center' || alignment === 'center') {
         element.style.textAlign = 'center';
       } else if (alignment === 'left' || alignment === 'start') {
@@ -388,7 +433,6 @@
     };
 
     const startedAt = performance.now();
-    const state = { frameId: 0, finalText };
     runningCounters.set(element, state);
     element.textContent = `${prefix}${format(0)}${suffix}`;
 
@@ -398,13 +442,12 @@
       const value = decimals
         ? target * eased
         : Math.round(target * eased);
-      element.textContent = progress < 1
-        ? `${prefix}${format(value)}${suffix}`
-        : finalText;
       if (progress < 1) {
+        element.textContent = `${prefix}${format(value)}${suffix}`;
         state.frameId = requestAnimationFrame(frame);
       } else {
         runningCounters.delete(element);
+        restoreCounter(element, state);
       }
     };
 
@@ -414,15 +457,25 @@
   function finishCounters() {
     runningCounters.forEach((state, element) => {
       cancelAnimationFrame(state.frameId);
-      element.textContent = state.finalText;
+      restoreCounter(element, state);
     });
     runningCounters.clear();
   }
 
-  function animateCounters(root) {
-    if (!root || deck.dataset.mode) return;
-    if (root.matches('[data-count]')) animateCounter(root);
-    root.querySelectorAll('[data-count]').forEach(animateCounter);
+  // data-count keeps the final value in HTML for print, screenshots and
+  // direct links. On a forward reveal only the first number in the text
+  // changes, so the unit and the number format stay as the author wrote them.
+  // In English documents (lang empty or "en*") a comma groups thousands
+  // ("12,400") and "." is the decimal mark. Other languages use a comma as
+  // the decimal mark and a space between groups. A no-break or narrow
+  // no-break space groups digits in both cases.
+  function animateCounters(roots) {
+    if (deck.dataset.mode || !motionActive()) return;
+    const elements = roots.flatMap((root) => [
+      ...(root.matches('[data-count]') ? [root] : []),
+      ...root.querySelectorAll('[data-count]'),
+    ]);
+    elements.map(readCounter).filter(Boolean).forEach(startCounter);
   }
 
   // #12 is the page number, #key is the first shown state of the slide,
@@ -443,6 +496,8 @@
   };
   let current = pageFromHash();
   let previous = null;
+  // The page that carries data-active now. null until the first render.
+  let activeSlide = null;
   let revealed = [];
   let hideHelpAfterPageInput = false;
 
@@ -458,12 +513,20 @@
     const from = previous;
     previous = current;
 
-    slides.forEach((slide, index) => {
-      const active = index === current;
-      slide.toggleAttribute('data-active', active);
-      if (active) slide.setAttribute('aria-current', 'page');
-      else slide.removeAttribute('aria-current');
+    // A step changes two pages, the one that closes and the one that opens.
+    // The first render does not know which page was marked in the markup,
+    // so it walks every page once. After that the cost of a step does not
+    // grow with the length of the deck.
+    const opened = slides[current];
+    const closing = activeSlide === null ? slides : [activeSlide];
+    closing.forEach((slide) => {
+      if (slide === opened) return;
+      slide.removeAttribute('data-active');
+      slide.removeAttribute('aria-current');
     });
+    opened.setAttribute('data-active', '');
+    opened.setAttribute('aria-current', 'page');
+    activeSlide = opened;
 
     revealed.forEach((element) => element.removeAttribute('data-reveal'));
     // A slide without steps reveals as a whole, so the slide gets the mark.
@@ -474,10 +537,8 @@
       ? [...page.querySelectorAll(`.frag[data-frag-step="${step}"]`)]
       : [page];
     if (forward) markLines(page);
-    revealed.forEach((element) => {
-      element.setAttribute('data-reveal', '');
-      animateCounters(element);
-    });
+    revealed.forEach((element) => element.setAttribute('data-reveal', ''));
+    animateCounters(revealed);
     // after-count waits for the counters this press started. Counters that
     // did not start (motion off, a zero, the overview) wait for nothing.
     page.style.setProperty('--count-wait', `${Math.max(0, ...[...runningCounters.keys()].map((element) => {
@@ -692,7 +753,7 @@
     // and clicker arrows must keep moving through the deck.
     const isField = target instanceof Element
       && Boolean(target.closest('input, textarea, select, [contenteditable]'));
-    const isControl = target instanceof Element && Boolean(target.closest('a, button'));
+    const isControl = target instanceof Element && Boolean(target.closest('a, button, summary, video[controls], audio[controls]'));
     if (isField && event.key !== 'Escape') return;
     if (isControl && (event.key === 'Enter' || event.key === ' ')) return;
 
@@ -823,7 +884,7 @@
     // Links, controls and text selection keep their own behavior.
     const selection = window.getSelection();
     if (selection && !selection.isCollapsed) return;
-    if (event.target.closest('a, button, input, select, textarea')) return;
+    if (event.target.closest(INTERACTIVE)) return;
     // A tap works as in a reader app: the left third goes back, the right
     // third forward, the middle shows and hides the panel.
     if (lastPointerType === 'touch' || lastPointerType === 'pen') {
@@ -967,6 +1028,14 @@
       if (motionModes.includes(mode)) applyMotion(mode);
     },
   });
+
+  // The starter does not load highlighting, compose.py adds it with the
+  // code fragment. A hand-written code block without it stays plain text.
+  addEventListener('load', () => {
+    if (document.querySelector('pre.code > code:not([data-highlighted])')) {
+      console.warn('Craft: <pre class="code"> needs <script src="vendor/highlight.min.js"> and <script src="code-highlight.js"> before deck.js');
+    }
+  }, { once: true });
 
   applyMotion();
   render();

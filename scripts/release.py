@@ -53,7 +53,6 @@ class References(HTMLParser):
         self.in_style = False
         self.draft: list[str] = []
         self.placeholders = 0
-        self.in_slide = 0
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         values = {name: value or "" for name, value in attrs}
@@ -172,6 +171,24 @@ def git_state(path: Path) -> dict[str, object]:
         return {"commit": None, "dirty": None}
 
 
+def is_release_stage(folder: Path) -> bool:
+    """True when folder is the unpacked copy an earlier release.py run left."""
+    try:
+        manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(manifest, dict) and {"craft", "files", "source"} <= manifest.keys()
+
+
+NAME_FORBIDDEN = set('/\\:\0')
+
+
+def check_name(name: str) -> None:
+    """Stops unless name is one plain folder name, so the release stays inside --out."""
+    if name in {"", ".", ".."} or NAME_FORBIDDEN & set(name) or name != name.strip():
+        raise SystemExit(f"--name must be a single folder name, without separators and not . or .., got {name!r}")
+
+
 def human(size: int) -> str:
     return f"{size / 1024 / 1024:.1f} MB" if size >= 1024 * 1024 else f"{size / 1024:.0f} KB"
 
@@ -215,9 +232,19 @@ def build(args: argparse.Namespace) -> Path:
     hashes = {path: digest(path) for path in files}
 
     name = args.name or root.name
+    check_name(name)
     out = args.out.expanduser().resolve()
-    stage = out / name
+    # Resolved, so a symlink at out/name cannot point the stage somewhere else.
+    stage = (out / name).resolve()
+    if stage.parent != out:
+        raise SystemExit(f"--name {name!r} leads outside --out {out}. Pick another name")
+    if stage == root or stage in root.parents:
+        raise SystemExit(f"--out {out} would put the release over the project itself. Pick another folder")
     if stage.exists():
+        if not stage.is_dir():
+            raise SystemExit(f"refusing to replace {stage}: it is a file, not an earlier release folder")
+        if any(stage.iterdir()) and not is_release_stage(stage):
+            raise SystemExit(f"refusing to replace {stage}: it is not empty and is not an earlier release of this tool. Remove it by hand or pick another --out")
         shutil.rmtree(stage)
     stage.mkdir(parents=True)
     for path in sorted(files):
@@ -255,8 +282,8 @@ def build(args: argparse.Namespace) -> Path:
 
     if args.pdf:
         pdf = stage / f"{name}.pdf"
-        from lib import chromium_args
-        result = subprocess.run([*chromium_args(1280, 720), f"--print-to-pdf={pdf}", (stage / "index.html").as_uri() + "?reveal=steps&motion=static"], capture_output=True, text=True)
+        from lib import chromium_args, chromium_env
+        result = subprocess.run([*chromium_args(1280, 720), f"--print-to-pdf={pdf}", (stage / "index.html").as_uri() + "?reveal=steps&motion=static"], capture_output=True, text=True, env=chromium_env())
         # Chrome on macOS may exit non-zero on teardown after the PDF is
         # already written, so the file decides, not the exit code.
         if not pdf.is_file() or pdf.stat().st_size == 0:
@@ -284,7 +311,10 @@ def build(args: argparse.Namespace) -> Path:
         for path in sorted(stage.rglob("*")):
             if path.is_file():
                 bundle.write(path, f"{name}/{path.relative_to(stage).as_posix()}")
-        size = archive.stat().st_size
+    # The size is read once the archive is closed and its directory is written.
+    # README.txt adds about a kilobyte after that, which the rounding hides.
+    size = archive.stat().st_size
+    with zipfile.ZipFile(archive, "a", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as bundle:
         commit = f", commit {str(state['commit'])[:10]}{' with uncommitted changes' if state['dirty'] else ''}" if state["commit"] else ""
         readme = ORGANIZER.format(title=title, pages=pages or "?", size=human(size), date=now[:10], commit=commit)
         if args.readme:

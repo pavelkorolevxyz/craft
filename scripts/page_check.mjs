@@ -8,15 +8,17 @@
 // and with --pdf prints the page to measure the PDF. Prints a JSON array:
 // [{ index, viewports: [...], pdfBytes }]. deck_probe.mjs reuses
 // probeViewports for its own viewports pass.
-import { readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { launch, sleep } from './cdp.mjs';
+import { VIEWPORTS, launch, shortTempBase } from './cdp.mjs';
+import { PAGE_COLOR } from './contrast.mjs';
+
+export { VIEWPORTS };
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-export const VIEWPORTS = [[1440, 900], [390, 844], [320, 720]];
 
-function harness(probe, name, surface, viewports) {
+function harness(probe, address, surface, viewports) {
   const initialized = surface === 'interface'
     ? "const toggle=document.querySelector('[data-theme-toggle]');return !toggle||Boolean(toggle.getAttribute('aria-label'));"
     : "return document.querySelectorAll('.slide[data-active]').length===1;";
@@ -29,20 +31,27 @@ const frames = ${JSON.stringify(viewports)}.map(([width, height]) => {
   const frame = document.createElement('iframe');
   frame.width = width;
   frame.height = height;
-  frame.src = ${JSON.stringify(encodeURIComponent(name))};
+  frame.src = ${JSON.stringify(address)};
   document.body.append(frame);
   return frame;
 });
+// An exception in the probe ends the wait at once with its message,
+// instead of leaving the caller to poll until its timeout.
+const fail = (failure) => { window.craftCheck = { error: String(failure && failure.stack || failure) }; };
 const inspectWhenReady = () => {
-  const loaded = frames.every(frame => {
-    const document = frame.contentDocument;
-    if (!document || frame.contentWindow.location.href === 'about:blank' || document.readyState !== 'complete') return false;
-    ${initialized}
-  });
-  if (!loaded) { setTimeout(inspectWhenReady, 10); return; }
-  Promise.all(frames.map(frame => frame.contentDocument.fonts.ready)).then(() => {
-    window.craftCheck = frames.map(frame => craftProbe(frame, ${JSON.stringify(surface)}));
-  });
+  try {
+    const loaded = frames.every(frame => {
+      const document = frame.contentDocument;
+      if (!document || frame.contentWindow.location.href === 'about:blank' || document.readyState !== 'complete') return false;
+      ${initialized}
+    });
+    if (!loaded) { setTimeout(inspectWhenReady, 10); return; }
+    Promise.all(frames.map(frame => frame.contentDocument.fonts.ready)).then(() => {
+      window.craftCheck = frames.map(frame => craftProbe(frame, ${JSON.stringify(surface)}));
+    }).catch(fail);
+  } catch (failure) {
+    fail(failure);
+  }
 };
 inspectWhenReady();
 </script></body></html>`;
@@ -50,21 +59,23 @@ inspectWhenReady();
 
 // Loads the page in every viewport at once and returns the page_probe results.
 export async function probeViewports(page, index, surface, viewports = VIEWPORTS) {
-  const probe = await readFile(path.join(here, 'page_probe.js'), 'utf8');
-  const file = path.join(path.dirname(index), '__craft_check__.html');
-  await writeFile(file, harness(probe, path.basename(index), surface, viewports));
+  const probe = PAGE_COLOR + '\n' + await readFile(path.join(here, 'page_probe.js'), 'utf8');
+  // The harness lives in a folder of its own, so it never replaces a file of
+  // the project and parallel checks of one page do not collide. Chromium runs
+  // with --allow-file-access-from-files, so the frames stay readable from there.
+  const folder = await mkdtemp(path.join(shortTempBase(), 'craft-check-'));
+  const file = path.join(folder, 'check.html');
+  await writeFile(file, harness(probe, `${pathToFileURL(index).href}?visit=${Date.now()}`, surface, viewports), { flag: 'wx' });
   try {
     await page.viewport(1500, 1000);
-    await page.navigate(`${pathToFileURL(file).href}?visit=${Date.now()}`);
+    await page.navigate(pathToFileURL(file).href);
     // A slow runner may need a while for three iframes of a long page.
-    for (let attempt = 0; attempt < 2400; attempt += 1) {
-      const results = await page.evaluate('window.craftCheck || null');
-      if (results) return results;
-      await sleep(25);
-    }
-    throw Error('the page check did not finish in 60 s');
+    const results = await page.until('window.craftCheck', { timeout: 60000 });
+    if (!results) throw Error('the page check did not finish in 60 s');
+    if (results.error) throw Error(`the page check failed in the page: ${results.error}`);
+    return results;
   } finally {
-    await rm(file, { force: true });
+    await rm(folder, { recursive: true, force: true });
   }
 }
 

@@ -19,7 +19,7 @@ python3 scripts/compose.py <target-folder> --fragment <id> --list-placeholders
 
 Settle delivery before scaffolding. `--delivery local` (the default) keeps everything in the project folder and works over `file://` without a network. `--delivery web` loads fonts from Google Fonts and allows https only from `fonts.googleapis.com`, `fonts.gstatic.com`, and `cdn.jsdelivr.net` or `unpkg.com` with a pinned version. A page without media can become one HTML file: `bundle.py <folder>` writes `index.single.html`. The starter does not overwrite a non-empty folder.
 
-Add a matching registered fragment with `compose.py`. Pass text with `--set` and trusted markup with `--html` or `--html-file`. `--dry-run` validates and prints the fragment without writing it. The script escapes text, checks types and `id` collisions, and adds dependencies.
+Add a matching registered fragment with `compose.py`. Pass text with `--set` and trusted markup with `--html` or `--html-file`. The script escapes text and adds the scripts the markup needs.
 
 Use a fragment first, then a theme utility, then local CSS. Do not bend the material to fit a wrong template. Do not copy the whole catalog, and do not edit the shared theme for one page. Keep `data-craft-layout`, `data-slide-layout` and state attributes.
 

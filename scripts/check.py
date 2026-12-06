@@ -10,6 +10,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from audit_css import audit as audit_css
+from compose import PLACEHOLDER_KINDS
 from lib import ASSETS, MANIFEST, ROOT, node, run
 
 TEXT_SUFFIXES = {".css", ".html", ".js", ".json", ".md", ".py"}
@@ -168,18 +169,22 @@ def check_required() -> None:
     case_study = ROOT / "catalog/slides/case-study.html"
     assert case_study.is_file() and "catalog/slides/case-study.html" in readme, "README does not link the mini deck"
     case_html = case_study.read_text(encoding="utf-8")
-    assert len(re.findall(r'<section class="slide\b', case_html)) == 8, "the mini deck must have eight source slides"
-    interface, slides = MANIFEST["surfaces"]["interface"], MANIFEST["surfaces"]["slides"]
+    assert len(re.findall(r'<section class="slide\b', case_html)) == 14, "the mini deck must have fourteen source slides"
+    slides = MANIFEST["surfaces"]["slides"]
     # Each fact sits in its own metric next to its label, so a stray matching
     # number elsewhere on the page does not pass for a stale fact.
     facts = {
-        "interface components": len(interface["components"]),
-        "interface fragments": len(interface["fragments"]),
-        "canonical slide fragments": len(slides["fragments"]),
-        "catalog pages": slides["catalogPages"],
+        "layouts to choose from": (len(slides["layoutGuidance"]), "the number of surfaces.slides.layoutGuidance entries"),
+        "layouts with a ready fragment": (len(slides["fragments"]), "the number of surfaces.slides.fragments"),
+        "catalog pages with examples": (slides["catalogPages"], "surfaces.slides.catalogPages"),
     }
-    for label, value in facts.items():
-        assert re.search(rf'>{value}</div><div class="k">{label}<|{value} {label}', case_html), f"mini deck fact is stale or missing: {value} {label}"
+    for label, (value, source) in facts.items():
+        shown = re.search(rf'>([^<]*)</div><div class="k">{label}<', case_html)
+        written = f'"{shown.group(1)}"' if shown else "no number"
+        assert shown and shown.group(1) == str(value), (
+            f'mini deck fact is stale: catalog/slides/case-study.html shows {written} before <div class="k">{label}</div>, '
+            f"but {source} in scripts/craft.json is {value}. Change that data-count value in the metrics slide to {value}"
+        )
     assert MANIFEST["version"] in case_html, f"mini deck does not show version {MANIFEST['version']}"
 
 
@@ -403,7 +408,21 @@ def check_spacing_scale() -> None:
 
 
 def check_fragment_manifest() -> None:
-    allowed_kinds = {"text", "html", "id", "number", "token", "note"}
+    allowed_kinds = set(PLACEHOLDER_KINDS)
+    # extending.md describes the same kinds that compose.py defines, no more and no fewer.
+    extending = (ROOT / "references/extending.md").read_text(encoding="utf-8")
+    section = extending.split("Placeholder types", 1)[-1].split("\n\n", 2)[1]
+    documented = re.findall(r"^- `([a-z]+)`,", section, re.M)
+    assert sorted(documented) == sorted(allowed_kinds), (
+        f"references/extending.md lists placeholder types {', '.join(documented)}, "
+        f"but PLACEHOLDER_KINDS in scripts/compose.py has {', '.join(allowed_kinds)}"
+    )
+    delivery = MANIFEST["delivery"]
+    assert set(delivery["pinnedHosts"]) <= set(delivery["allowedHosts"]), "every pinned CDN host must also be an allowed host"
+    re.compile(delivery["versionPattern"])
+    workflow = (ROOT / "references/workflow.md").read_text(encoding="utf-8")
+    unnamed = [host for host in delivery["allowedHosts"] if f"`{host}`" not in workflow]
+    assert not unnamed, f"references/workflow.md does not name the allowed delivery hosts: {', '.join(unnamed)}"
     for surface_id, surface in MANIFEST["surfaces"].items():
         target = surface.get("fragmentTarget")
         assert isinstance(target, str) and target, f"no fragmentTarget for {surface_id}"
@@ -438,6 +457,16 @@ def check_fragment_manifest() -> None:
             assert set(guidance) == set(surface["catalogLayouts"]), "layout guidance does not cover the catalog layouts"
             guidance_fields = {"job", "useWhen", "avoidWhen", "variable", "fixed", "slots", "reveal", "alternatives", "signature"}
             fragments_by_id = {fragment["id"]: fragment for fragment in fragments}
+            authoring = (ROOT / "references/slides/authoring.md").read_text(encoding="utf-8")
+            listed = re.search(r"These layouts have guidance but no fragment: ([^.]+)\.", authoring)
+            without = set(guidance) - set(fragments_by_id)
+            assert listed and set(re.findall(r"`([a-z-]+)`", listed.group(1))) == without, (
+                "references/slides/authoring.md must list the layouts without a fragment: " + ", ".join(sorted(without))
+            )
+            for layout_id in without:
+                assert any(item["layout"] == layout_id for item in surface["catalogExamples"]), (
+                    f"layout {layout_id} has no fragment and no catalog example to copy"
+                )
             for layout_id, item in guidance.items():
                 assert set(item) == guidance_fields, f"incomplete layout guidance for {layout_id}"
                 assert isinstance(item["job"], str) and item["job"].strip(), f"no job described for {layout_id}"
@@ -732,8 +761,32 @@ def check_markdown_links() -> None:
 
 def check_javascript() -> None:
     paths = [path for path in [*ASSETS.rglob("*.js"), *(ROOT / "catalog").rglob("*.js"), *(ROOT / "scripts").glob("*.mjs"), *(ROOT / "tests").rglob("*.mjs")] if "vendor" not in path.parts]
-    for path in paths:
-        run(node(), "--check", path)
+    import json
+    import subprocess
+
+    # One Node process parses every file without running it. A .mjs file is a
+    # module. A .js file passes as a script or, like `node --check` detects
+    # it, as a module. A failure is rerun with `node --check` for the exact place.
+    parser = """
+const vm = require('node:vm');
+const { readFileSync } = require('node:fs');
+const failed = [];
+for (const file of process.argv.slice(1)) {
+  const code = readFileSync(file, 'utf8');
+  const asModule = () => new vm.SourceTextModule(code, { identifier: file });
+  try {
+    if (file.endsWith('.mjs')) asModule();
+    else { try { new vm.Script(code, { filename: file }); } catch { asModule(); } }
+  } catch {
+    failed.push(file);
+  }
+}
+process.stdout.write(JSON.stringify(failed));
+"""
+    result = run(node(), "--experimental-vm-modules", "--no-warnings", "-e", parser, *paths)
+    for path in json.loads(result.stdout):
+        detail = subprocess.run([node(), "--check", path], text=True, capture_output=True)
+        raise AssertionError(f"JavaScript syntax error in {Path(path).relative_to(ROOT)}:\n{(detail.stderr or detail.stdout).strip()}")
 
 
 def main() -> None:

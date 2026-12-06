@@ -1372,12 +1372,17 @@
    ============================================================ */
 
 /* Slow down toward the end, so the value reads at rest, not mid-motion.
-   A per-row delay sets the reading order from top to bottom. */
-@keyframes chart-track-grow { from { width: 0; } }
+   A per-row delay sets the reading order from top to bottom.
+   A scale moves no layout, so the label next to the bar stays put and the
+   browser only composites the frames. The bar has square ends, so the
+   scale does not distort them. */
+@keyframes chart-track-grow { from { transform: scaleX(0); } }
 
 [data-reveal] .chart-track i {
+  transform-origin: left;
   animation: chart-track-grow 900ms cubic-bezier(.22, 1, .36, 1) var(--chart-delay, 0ms) both;
 }
+[data-reveal] .chart-track i:dir(rtl) { transform-origin: right; }
 .chart-row:nth-child(2) { --chart-delay: 90ms; }
 .chart-row:nth-child(3) { --chart-delay: 180ms; }
 .chart-row:nth-child(4) { --chart-delay: 270ms; }
@@ -1387,11 +1392,17 @@
    along with the chart. There is no delay between columns. Periods are
    compared as a whole, and growing them one by one would add half a
    second for nothing. */
-@keyframes column-track-grow { from { height: 0; } }
+@keyframes column-track-grow { from { transform: scaleY(0); } }
 
 [data-reveal] .column-track i {
+  transform-origin: bottom;
   animation: column-track-grow 900ms cubic-bezier(.22, 1, .36, 1) both;
 }
+/* Stacked parts keep the height animation. The stack has to rise as one
+   column, each part on top of the one below. A scale of each part around
+   its own base would open gaps between parts until the end. */
+@keyframes column-stack-grow { from { height: 0; } }
+[data-reveal] .column-chart--stacked .column-track i { animation-name: column-stack-grow; }
 
 /* The ring reveals all shares at once. Each share draws from its own
    start at its own pace and slows down at the end, like a growing column.
@@ -1595,10 +1606,18 @@
 }
 .wipe-before, .wipe-after { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .wipe-after { clip-path: inset(0 0 0 var(--wipe, 50%)); }
+/* The border is a box as wide as the wipe, clipped to a stripe at its
+   left edge. translate places the stripe at --wipe, and the reveal moves
+   the box with transform, which needs no layout. A percentage in
+   translate is a share of the box, so it is also a share of the wipe, as
+   left was. A clip keeps the fractional stripe width, a background tile
+   would round it to whole pixels. */
 .wipe::after {
-  content: ""; position: absolute; top: 0; bottom: 0; left: var(--wipe, 50%);
-  width: .24cqw; transform: translateX(-50%);
+  content: ""; position: absolute; inset: 0;
+  translate: calc(var(--wipe, 50%) - .12cqw);
   background: var(--accent-mark);
+  clip-path: inset(0 calc(100% - .24cqw) 0 0);
+  pointer-events: none;
 }
 .wipe-label {
   position: absolute; top: 1.4cqh; z-index: 1;
@@ -1608,7 +1627,7 @@
 .wipe-label.is-before { left: 1cqw; }
 .wipe-label.is-after { right: 1cqw; color: var(--text); }
 @keyframes wipe-in { from { clip-path: inset(0 0 0 100%); } }
-@keyframes wipe-edge-in { from { left: 100%; } }
+@keyframes wipe-edge-in { from { transform: translateX(calc(100% - var(--wipe, 50%))); } }
 [data-reveal] .wipe-after { animation: wipe-in 900ms cubic-bezier(.65, 0, .35, 1) 200ms both; }
 [data-reveal] .wipe::after { animation: wipe-edge-in 900ms cubic-bezier(.65, 0, .35, 1) 200ms both; }
 

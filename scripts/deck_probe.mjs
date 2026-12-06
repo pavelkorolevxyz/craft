@@ -1,13 +1,18 @@
 #!/usr/bin/env node
 // Walks every screen state of a Craft deck in Chromium over CDP.
 //
-//   node scripts/deck_probe.mjs path/to/index.html [--shots dir] [--passes a,b] [--quick] [--only key,key]
+//   node scripts/deck_probe.mjs path/to/index.html [--shots dir] [--passes a,b] [--quick] [--only key,key] [--offline]
+//
+// --offline fails every http and https request in the browser instead of
+// sending it. The network check still sees each request, so a test can
+// check delivery rules without the network.
 //
 // Passes: viewports, frames, light, phone, panel, motion, navigation, video,
 // print. All run by default; --quick drops motion and video. The source
 // checks and the network and error log run every time.
 //
-// Prints a JSON report with errors and warnings. The probe knows nothing
+// Prints a JSON report with errors and warnings and exits with 1 when the
+// report has errors, with 2 when the probe itself could not run. The probe knows nothing
 // about the content of a given talk. It checks the contracts of the
 // mechanics, layouts and delivery, not the texts and numbers.
 import { execFileSync } from 'node:child_process';
@@ -15,11 +20,16 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { launch, sleep } from './cdp.mjs';
+import { VIEWPORTS, launch, sleep } from './cdp.mjs';
 import { probeViewports } from './page_check.mjs';
 import { HIDE_TEXT, PALETTE, TEXT_BOXES, backdropStats, decodePng, judgePalette } from './contrast.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+// Bad arguments or an unreadable deck stop the probe before it has a report.
+process.on('uncaughtException', (failure) => {
+  process.stderr.write(`probe did not run: ${failure.message}\n`);
+  process.exit(2);
+});
 const args = process.argv.slice(2);
 const option = (name) => {
   const index = args.indexOf(name);
@@ -38,11 +48,10 @@ const requested = option('--passes');
 const passes = new Set(requested !== null ? requested.split(',').filter(Boolean) : PASSES);
 for (const name of passes) if (!PASSES.includes(name)) throw Error(`unknown pass ${name}; available: ${PASSES.join(', ')}`);
 if (args.includes('--quick')) { passes.delete('motion'); passes.delete('video'); }
-const quick = !passes.has('video');
 // CSS animations play this many times faster in the motion pass. The pass
 // checks where motion ends and what it covers, not how it looks over time.
 const MOTION_RATE = 10;
-const viewportList = (option('--viewports') || '1440x900,390x844,320x720').split(',').map((item) => item.split('x').map(Number));
+const viewportList = option('--viewports') ? option('--viewports').split(',').map((item) => item.split('x').map(Number)) : VIEWPORTS;
 const registryPath = option('--registry') || path.join(here, 'craft.json');
 const registry = JSON.parse(await readFile(registryPath, 'utf8'));
 const guidance = registry.surfaces.slides.layoutGuidance;
@@ -51,7 +60,22 @@ const knownLayouts = Object.keys(guidance);
 const base = pathToFileURL(index).href;
 const html = await readFile(index, 'utf8');
 const webDelivery = /<html\b[^>]*data-craft-delivery="web"/.test(html);
-const allowedHosts = new Set(['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net', 'unpkg.com']);
+// A web deck may load from these hosts, and the package CDNs among them need
+// an exact version in the path. craft.json lists both under delivery, and
+// validate_reference() in check_project.py applies the same rule to the
+// source. An older registry without the key gets the defaults.
+const delivery = registry.delivery || {
+  allowedHosts: ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net', 'unpkg.com'],
+  pinnedHosts: ['cdn.jsdelivr.net', 'unpkg.com'],
+  versionPattern: String.raw`@v?\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?(?:/|$)`,
+};
+const allowedHosts = new Set(delivery.allowedHosts || []);
+const pinnedHosts = new Set(delivery.pinnedHosts || []);
+const offline = args.includes('--offline');
+// Layouts with a registered fragment are built with compose.py. The others
+// come from the catalog examples.
+const fragmentLayouts = new Set(registry.surfaces.slides.fragments.map((fragment) => fragment.id));
+const examplesOf = (layout) => (registry.surfaces.slides.catalogExamples || []).filter((example) => example.layout === layout).map((example) => example.id);
 
 const report = { index, pages: [], sources: 0, errors: [], warnings: [], images: [], pdf: {}, timings: {} };
 const seen = new Map();
@@ -75,7 +99,12 @@ const PAGE_LIB = String.raw`(() => {
     return el.tagName.toLowerCase() + cls + (text ? ' "' + text + '"' : '');
   };
   const active = () => document.querySelector('.slide[data-active]');
-  const settle = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  // Two frames let motion start and scripts react. A static frame needs one:
+  // the rAF callbacks that paging queued run in it, and nothing animates.
+  const settle = (frames = 2) => new Promise((resolve) => {
+    const next = (left) => (left <= 0 ? resolve() : requestAnimationFrame(() => next(left - 1)));
+    next(frames);
+  });
   const hiddenBy = (el, stop) => {
     for (let node = el; node && node !== stop.parentElement; node = node.parentElement) {
       const style = getComputedStyle(node);
@@ -336,7 +365,6 @@ const PAGE_LIB = String.raw`(() => {
   function sourceChecks() {
     // Source checks on the final frame of every slide.
     return [...document.querySelectorAll('.slide')].filter((slide) => Number(slide.dataset.step) === Number(slide.dataset.steps)).map((slide) => {
-      const frags = [...slide.querySelectorAll('.frag')];
       const media = [...slide.querySelectorAll('figure')].flatMap((figure) => {
         const caption = figure.querySelector(':scope > figcaption');
         const content = figure.querySelector('img, video, svg, .placeholder, pre, table');
@@ -363,7 +391,6 @@ const PAGE_LIB = String.raw`(() => {
         number: Boolean(slide.querySelector('.slide-number')),
         bentoSteps: slide.querySelectorAll('.bento .frag, .bento.frag').length,
         posterless: [...slide.querySelectorAll('video')].filter((video) => !video.getAttribute('poster')).length,
-        matches: (selectors) => selectors,
       };
     });
   }
@@ -375,8 +402,8 @@ const PAGE_LIB = String.raw`(() => {
 
   // In the motion pass CSS animations and the page clock both run rate
   // times faster, so animation time and performance.now() stay in step and
-  // the wait is counted on the page clock. rate only scales the short tail.
-  async function sample(limit, rate = 1) {
+  // the wait is counted on the page clock.
+  async function sample(limit) {
     const slide = active();
     const page = slide.dataset.index;
     const panel = document.querySelector('.help-panel:not([hidden])');
@@ -392,12 +419,14 @@ const PAGE_LIB = String.raw`(() => {
     const animated = animations().length > 0 || counters.length > 0;
     const started = performance.now();
     const record = { animated, end: Math.round(end), counters: counters.map(() => ({ height: 0, width: 0 })), covered: [], left: false };
-    // A page without motion needs no watching; a moving one gets a short tail.
-    const deadline = animated ? Math.min(limit, end + 60 * rate) : 0;
-    // Under load one slow frame can outlast the tail, so a moving page also
-    // waits a few frames past the deadline for end-of-animation handlers.
-    let framesAfter = animated ? 3 : 0;
-    while (performance.now() - started < deadline || framesAfter-- > 0) {
+    // A page without motion needs no watching. A moving one is watched until
+    // its last finite animation has ended and the counters have had their
+    // time, then two more frames let end-of-animation handlers run. Under
+    // load a slow frame only makes the wait longer, never shorter.
+    const deadline = animated ? Math.min(limit, end) : 0;
+    const running = () => animations().some((animation) => animation.playState === 'running' && Number.isFinite(animation.effect.getComputedTiming().endTime));
+    let framesAfter = animated ? 2 : 0;
+    while (performance.now() - started < limit && ((performance.now() - started < deadline || running()) || framesAfter-- > 0)) {
       counters.forEach((counter, i) => {
         const rect = counter.getBoundingClientRect();
         record.counters[i].height = Math.max(record.counters[i].height, rect.height);
@@ -411,7 +440,9 @@ const PAGE_LIB = String.raw`(() => {
       if (active()?.dataset.index !== page) record.left = true;
       await new Promise((resolve) => requestAnimationFrame(resolve));
     }
-    await settle();
+    // The motion pass skips a still page. A moving one has already waited
+    // two frames past its end, so it needs no extra settle here.
+    if (!animated) return record;
     record.final = counters.map((counter) => {
       const rect = counter.getBoundingClientRect();
       const lineHeight = Number.parseFloat(getComputedStyle(counter).lineHeight) || Number.parseFloat(getComputedStyle(counter).fontSize) * 1.2;
@@ -447,6 +478,7 @@ const PAGE_LIB = String.raw`(() => {
 })()`;
 
 let page;
+let crashed = false;
 let visit = 0;
 async function open(query, hash = '1', size = [1280, 720]) {
   await page.viewport(...size);
@@ -456,7 +488,9 @@ async function open(query, hash = '1', size = [1280, 720]) {
   await page.navigate(`${base}?${query}&probe=${visit}#${hash}`, "document.readyState === 'complete' && Boolean(window.craftDeck)");
   await page.evaluate(PAGE_LIB);
 }
-const go = (n) => page.evaluate(`(async () => { craftDeck.go(${n}); await __probe.settle(); return craftDeck.current; })()`);
+const go = (n, frames = 2) => page.evaluate(`(async () => { craftDeck.go(${n}); await __probe.settle(${frames}); return craftDeck.current; })()`);
+// Paging in a static pass: the final frame is there after one frame.
+const goStatic = (n) => go(n, 1);
 const where = (n) => report.pages[n - 1] || { page: n };
 
 async function countPdfPages(data) {
@@ -521,6 +555,15 @@ async function pass(name, body) {
   report.timings[name] = Date.now() - begun;
 }
 
+// The whole-pixel rectangle around every text box, inside the viewport.
+function textArea(boxes) {
+  const left = Math.max(0, Math.floor(Math.min(...boxes.map((box) => box.x))));
+  const top = Math.max(0, Math.floor(Math.min(...boxes.map((box) => box.y))));
+  const right = Math.ceil(Math.max(...boxes.map((box) => box.x + box.width)));
+  const bottom = Math.ceil(Math.max(...boxes.map((box) => box.y + box.height)));
+  return { x: left, y: top, width: Math.max(1, right - left), height: Math.max(1, bottom - top) };
+}
+
 const normalize = (value) => (value || '').trim().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/$/, '');
 
 try {
@@ -530,6 +573,11 @@ try {
   const exceptions = [];
   await page.send('Network.enable');
   page.on('Network.requestWillBeSent', ({ request }) => requests.push(request.url));
+  if (offline) {
+    // Network.requestWillBeSent has already recorded the request by now.
+    page.on('Fetch.requestPaused', ({ requestId }) => page.send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' }).catch(() => {}));
+    await page.send('Fetch.enable', { patterns: [{ urlPattern: 'http://*' }, { urlPattern: 'https://*' }] });
+  }
   page.on('Runtime.exceptionThrown', ({ exceptionDetails }) => exceptions.push(exceptionDetails.exception?.description || exceptionDetails.text));
 
   // ---------- viewports: three widths at once, theme, accessibility ----------
@@ -557,7 +605,7 @@ try {
   }
   await page.evaluate(`(() => { const root = document.documentElement; const theme = ${JSON.stringify(deckTheme)}; if (theme === null) delete root.dataset.theme; else root.dataset.theme = theme; })()`);
 
-  const sources = await page.evaluate('__probe.sourceChecks().map(({ matches, ...rest }) => rest)');
+  const sources = await page.evaluate('__probe.sourceChecks()');
   report.sources = sources.length;
   const keyOwners = new Map();
   for (const source of sources) {
@@ -580,7 +628,11 @@ try {
     } else {
       const missing = await page.evaluate(`__probe.signature(${source.page}, ${JSON.stringify(signatures[source.layout])})`);
       if (missing.length) {
-        error('layout', at, `layout ${source.layout} is declared but ${missing.join(', ')} is missing: build the slide with compose.py or mark it data-composition="local" with data-local-reason`);
+        const examples = examplesOf(source.layout);
+        const build = fragmentLayouts.has(source.layout)
+          ? `build the slide with compose.py --fragment ${source.layout}`
+          : `copy the markup of the ${source.layout} example in catalog/slides/index.html${examples.length ? ` (data-catalog-example="${examples.join('" or "')}")` : ''}, this layout has no compose.py fragment`;
+        error('layout', at, `layout ${source.layout} is declared but ${missing.join(', ')} is missing: ${build}, or mark it data-composition="local" with data-local-reason`);
       }
     }
   }
@@ -591,7 +643,7 @@ try {
     if (shots) await mkdir(shots, { recursive: true });
     for (let n = 1; n <= total; n += 1) {
       if (!wanted(n)) { previousGeometry = null; continue; }
-      await go(n);
+      await goStatic(n);
       const at = where(n);
       const result = await page.evaluate('__probe.inspect({ invisible: true })');
       result.clip.forEach((item) => error('clip', at, `text clipped by container: ${item}`));
@@ -653,11 +705,13 @@ try {
         const text = await page.evaluate(TEXT_BOXES);
         if (text.boxes.length) {
           await page.evaluate(`(() => { const style = document.createElement('style'); style.id = '__probe_hide'; style.textContent = ${JSON.stringify(HIDE_TEXT)}; document.head.append(style); })()`);
-          const frame = await page.send('Page.captureScreenshot', { format: 'png' });
+          // Only the part of the frame under the text is taken and decoded.
+          const area = textArea(text.boxes);
+          const frame = await page.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, clip: { ...area, scale: 1 } });
           await page.evaluate("document.getElementById('__probe_hide').remove()");
           const image = decodePng(Buffer.from(frame.data, 'base64'));
           for (const box of text.boxes) {
-            const stats = backdropStats(image, box, text.ratio);
+            const stats = backdropStats(image, { ...box, x: box.x - area.x, y: box.y - area.y }, text.ratio);
             if (!stats) continue;
             const min = box.large ? 3 : 4.5;
             // Only real contrast fails the run. Decor under text may be intended.
@@ -692,10 +746,11 @@ try {
   // ---------- light theme and phone ----------
   await pass('light', async () => {
     await page.evaluate("document.documentElement.dataset.theme = 'light'");
-    for (let n = 1; n <= total; n += 1) {
+    // Only the pages with a QR need a visit.
+    const withQr = await page.evaluate("[...document.querySelectorAll('.slide[data-index]')].filter((slide) => slide.querySelector('.qr')).map((slide) => Number(slide.dataset.index))");
+    for (const n of withQr) {
       if (!wanted(n)) continue;
-      const has = await page.evaluate(`(async () => { craftDeck.go(${n}); await __probe.settle(); return Boolean(__probe.active().querySelector('.qr')); })()`);
-      if (!has) continue;
+      await goStatic(n);
       const result = await page.evaluate('__probe.inspect()');
       for (const qr of result.qr) {
         if (qr.inline && !qr.colorMatches) error('qr', where(n), 'in the light theme QR modules do not match the border color');
@@ -709,7 +764,7 @@ try {
     await page.evaluate("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'h' }))");
     for (let n = 1; n <= total; n += 1) {
       if (!wanted(n)) continue;
-      await go(n);
+      await goStatic(n);
       const at = where(n);
       const result = await page.evaluate('__probe.inspect()');
       result.clip.forEach((item) => error('clip', at, `on phone, text clipped by container: ${item}`));
@@ -721,10 +776,17 @@ try {
 
   // ---------- panel on reference screens and the keyboard after it ----------
   await pass('panel', async () => {
-    for (const [width, height] of [[1440, 900], [390, 844], [320, 720], [844, 390]]) {
+    // A fresh load at each screen: a deck may set up its keys and layout
+    // from the width it starts at, and a resize does not repeat that. The
+    // browser tab is reused, only the document is new.
+    const screens = [...VIEWPORTS, [844, 390]];
+    for (const [width, height] of screens) {
       await open('reveal=steps&motion=static&theme=dark', '1', [width, height]);
-      await page.evaluate("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'h' }))");
-      await sleep(50);
+      await page.evaluate(`(async () => {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'h' }));
+        await __probe.settle();
+        return true;
+      })()`);
       const hits = await page.evaluate('__probe.panelHits()');
       if (hits.missing) {
         error('panel', null, `at ${width}×${height} the H key does not open the control panel`);
@@ -738,9 +800,9 @@ try {
       })()`);
       if (target && total > 2) {
         await page.click(target.x, target.y);
-        await sleep(50);
+        await page.until('craftDeck.current === 2', { timeout: 500 });
         await page.key('ArrowRight', 'ArrowRight', 39);
-        await sleep(50);
+        await page.until('craftDeck.current === 3', { timeout: 500 });
         const current = await page.evaluate('craftDeck.current');
         if (current !== 3) error('keyboard', null, `at ${width}×${height} arrow keys stop paging after a panel button click (page ${current} instead of 3)`);
       }
@@ -764,12 +826,15 @@ try {
       return true;
     })()`);
     await page.evaluate("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'h' }))");
+    await go(1);
     for (let n = 2; n <= total; n += 1) {
       const at = where(n);
-      await go(n - 1);
+      // The previous step ends on page n - 1. Only an animation that paged
+      // the deck leaves it elsewhere, and then the probe goes back first.
+      if (await page.evaluate('craftDeck.current') !== n - 1) await go(n - 1);
       // Paging and the start of sampling run in one task, so a sped-up
       // animation cannot end and page the deck before the probe is watching.
-      const record = await page.evaluate(`(() => { craftDeck.go(${n}); return __probe.sample(12000, ${MOTION_RATE}); })()`, 30000);
+      const record = await page.evaluate(`(() => { craftDeck.go(${n}); return __probe.sample(12000); })()`, 30000);
       if (!record.animated) continue;
       if (!record.stillActive || record.left) error('motion', at, 'animation switched the page: motion inside a page must not page the deck');
       record.covered.forEach((item) => error('panel', at, `content covers the panel during animation: ${item}`));
@@ -789,13 +854,16 @@ try {
     await go(1);
     for (let i = 0; i < Math.min(8, total - 1); i += 1) { await page.key('ArrowRight', 'ArrowRight', 39); await sleep(15); }
     for (let i = 0; i < Math.min(8, total - 1); i += 1) { await page.key('ArrowLeft', 'ArrowLeft', 37); await sleep(15); }
-    await sleep(250);
-    const tails = await page.evaluate(`(() => ({
+    // The deck gets 250 ms to clean up after itself, as before, but a clean
+    // deck answers at once.
+    const leftovers = `(() => ({
       active: document.querySelectorAll('.slide[data-active]').length,
       reveal: [...document.querySelectorAll('[data-reveal]')].filter((el) => !el.closest('.slide[data-active]')).length,
       counters: [...document.querySelectorAll('.slide:not([data-active]) [data-count][aria-label]')].filter((el) => el.textContent.trim() !== el.getAttribute('aria-label').trim()).length,
       videos: [...document.querySelectorAll('.slide:not([data-active]) video')].filter((video) => !video.paused).length,
-    }))()`);
+    }))()`;
+    await page.until(`(({ active, reveal, counters, videos }) => active === 1 && !reveal && !counters && !videos)(${leftovers})`, { timeout: 250 });
+    const tails = await page.evaluate(leftovers);
     if (tails.active !== 1) error('navigation', null, 'after fast paging more or less than one page is active');
     if (tails.reveal) error('navigation', null, 'after fast paging the data-reveal mark stayed on a hidden page');
     if (tails.counters) error('counter', null, 'after fast paging a counter on a hidden page stayed at an intermediate value');
@@ -808,9 +876,11 @@ try {
     const middle = report.pages.find((item) => item.step > 0 && item.step < item.steps);
     if (middle) {
       await open('reveal=steps&motion=show&theme=dark', `${encodeURIComponent(middle.key)}/${middle.step}`);
+      // Mark the old document, so the wait below sees the reloaded one.
+      await page.evaluate('window.__beforeReload = true');
       await page.send('Page.reload');
-      await sleep(300);
-      await page.evaluate("document.fonts.ready.then(() => Boolean(window.craftDeck))");
+      await page.until("!window.__beforeReload && document.readyState === 'complete' && Boolean(window.craftDeck)");
+      await page.evaluate("document.fonts.ready.then(() => true)");
       await page.evaluate(PAGE_LIB);
       const state = await page.evaluate(`({ current: craftDeck.current, shown: __probe.active().querySelectorAll('.frag[data-shown]').length })`);
       if (state.current !== middle.page || state.shown !== middle.step) error('navigation', middle, `deep link #${middle.key}/${middle.step} opened page ${state.current} with ${state.shown} reveals after reload`);
@@ -818,13 +888,11 @@ try {
       await go(states[0].page);
       for (const item of states.slice(1)) {
         await page.key('ArrowRight', 'ArrowRight', 39);
-        await sleep(30);
-        if (await page.evaluate('craftDeck.current') !== item.page) error('navigation', item, 'the forward arrow does not land on the next reveal');
+        if (await page.until(`craftDeck.current === ${item.page}`, { timeout: 300 }) !== true) error('navigation', item, 'the forward arrow does not land on the next reveal');
       }
       for (const item of states.slice(0, -1).reverse()) {
         await page.key('ArrowLeft', 'ArrowLeft', 37);
-        await sleep(30);
-        if (await page.evaluate('craftDeck.current') !== item.page) error('navigation', item, 'the back arrow does not return to the previous reveal');
+        if (await page.until(`craftDeck.current === ${item.page}`, { timeout: 300 }) !== true) error('navigation', item, 'the back arrow does not return to the previous reveal');
       }
     }
   });
@@ -842,10 +910,13 @@ try {
         const at = where(n);
         if (n > 1) await go(n - 1);
         await go(n);
-        await sleep(700);
-        const first = await page.evaluate('craftMedia.state()');
-        await sleep(700);
-        const second = await page.evaluate('craftMedia.state()');
+        // Wait until the clips of the open page can play, up to 3 s, then
+        // watch them for a measured stretch of time.
+        await page.until("craftMedia.state().filter((item) => item.active && item.role !== 'manual').every((item) => item.readyState >= 3 && !item.paused && item.currentTime > 0)", { timeout: 3000 });
+        const { state: first, at: startedAt } = await page.evaluate('({ state: craftMedia.state(), at: performance.now() })');
+        await sleep(600);
+        const { state: second, at: endedAt } = await page.evaluate('({ state: craftMedia.state(), at: performance.now() })');
+        const elapsed = (endedAt - startedAt) / 1000;
         const errorsOnPage = await page.evaluate(`[...__probe.active().querySelectorAll('video')].map((video) => video.error ? video.error.code : 0)`);
         second.forEach((item, i) => {
           if (!item.active && !item.paused) error('video', where(item.page), 'video on a hidden page is playing');
@@ -854,7 +925,10 @@ try {
           // A loop may restart between two samples.
           let moved = item.currentTime - first[i].currentTime;
           if (moved < 0 && item.loop && item.duration) moved += item.duration;
-          if (item.paused || moved < 0.2) {
+          // A clip at data-playback-rate="0.25" moves a quarter as far. A
+          // playing clip covers at least a third of the expected distance.
+          const expected = elapsed * (item.expectedRate || 1);
+          if (item.paused || moved < expected / 3) {
             if (errorsOnPage.includes(4)) warn('video', at, 'the probe browser cannot decode this video format: check the clip by hand and in the target browser');
             else if (item.readyState === 0) error('video', at, 'video failed to load');
             else error('video', at, `video on the open page is not playing: time moved by ${moved.toFixed(2)} s`);
@@ -862,10 +936,10 @@ try {
         });
         // A hidden tab pauses video, coming back starts it again.
         await page.evaluate("Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange'))");
-        await sleep(120);
-        if ((await page.evaluate('craftMedia.state()')).some((item) => !item.paused)) error('video', at, 'video plays while the tab is hidden');
+        if (!await page.until('craftMedia.state().every((item) => item.paused)', { timeout: 120 })) error('video', at, 'video plays while the tab is hidden');
         await page.evaluate("delete document.hidden; document.dispatchEvent(new Event('visibilitychange'))");
-        await sleep(600);
+        const errorCodes = JSON.stringify(errorsOnPage);
+        await page.until(`!craftMedia.state().some((item) => item.active && item.role !== 'manual' && item.paused && item.readyState > 0 && !${errorCodes}.includes(4))`, { timeout: 600 });
         const back = await page.evaluate('craftMedia.state()');
         if (back.some((item) => item.active && item.role !== 'manual' && item.paused && item.readyState > 0 && !errorsOnPage.includes(4))) error('video', at, 'video did not resume after returning to the tab');
         // A shared scene and copies of one slide keep the playback position.
@@ -875,7 +949,9 @@ try {
           const continued = current.filter((item) => identities.has(`${n + 1}|${item.identity}`));
           if (continued.length) {
             await go(n + 1);
-            await sleep(150);
+            // The successor clips take over the position, or the check fails after 150 ms.
+            const positions = JSON.stringify(continued.map((item) => [item.identity, item.currentTime]));
+            await page.until(`${positions}.every(([identity, time]) => craftMedia.state().some((item) => item.page === ${n + 1} && item.identity === identity && item.currentTime + 0.3 >= time))`, { timeout: 150 });
             const after = await page.evaluate('craftMedia.state()');
             for (const item of continued) {
               const successor = after.find((candidate) => candidate.page === n + 1 && candidate.identity === item.identity);
@@ -911,17 +987,30 @@ try {
   });
 
   // ---------- network and errors ----------
+  // The same rule as validate_reference() and pinned() in check_project.py:
+  // only https from an allowed host in a web deck, and on a pinned host the
+  // path must match one of delivery.pinnedPaths, where {version} stands for
+  // delivery.versionPattern. A pinned host without path rules fails every path.
+  const pinnedPaths = Object.fromEntries(Object.entries(delivery.pinnedPaths || {}).map(([host, patterns]) => [
+    host, patterns.map((pattern) => new RegExp(pattern.replaceAll('{version}', delivery.versionPattern))),
+  ]));
+  const pinned = (host, path) => !pinnedHosts.has(host) || (pinnedPaths[host] || []).some((pattern) => pattern.test(path));
   for (const url of new Set(requests)) {
     if (!/^https?:/.test(url)) continue;
-    const host = new URL(url).hostname;
-    if (!webDelivery || !allowedHosts.has(host)) error('network', null, `the deck makes a network request: ${url}`);
+    const parsed = new URL(url);
+    if (!webDelivery || parsed.protocol !== 'https:' || !allowedHosts.has(parsed.hostname)) error('network', null, `the deck makes a network request: ${url}`);
+    else if (!pinned(parsed.hostname, parsed.pathname)) {
+      error('network', null, `unpinned CDN request: ${url}. Name an exact version, for example https://unpkg.com/lodash@4.17.21/lodash.min.js`);
+    }
   }
   [...new Set(exceptions)].forEach((item) => error('javascript', null, `JavaScript error: ${item.split('\n')[0]}`));
   report.timings.total = Date.now() - started;
 } catch (failure) {
   error('probe', null, `probe did not run: ${failure.message}`);
+  crashed = true;
 } finally {
-  await page?.close();
+  await page?.close().catch(() => {});
 }
 
 process.stdout.write(JSON.stringify(report, null, 2) + '\n');
+process.exitCode = crashed ? 2 : report.errors.length ? 1 : 0;

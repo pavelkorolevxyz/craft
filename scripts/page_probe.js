@@ -2,12 +2,34 @@
 // for each test viewport and passes the result back to Python as JSON.
 // The visual checks look for what a reader would see: overlapping and overflowing text,
 // low contrast, small type and small tap targets.
+//
+// parseColor comes from PAGE_COLOR in contrast.mjs. page_check.mjs puts it in
+// front of this file, so both probes read colors the same way.
+
+// The smallest gap between a heading's text and the block under it, in heading font sizes.
+const HEADING_GAP = 0.1;
 
 function craftProbe(frame, surface) {
   const win = frame.contentWindow;
   const document = frame.contentDocument;
   const root = document.documentElement;
-  const styleOf = win.getComputedStyle.bind(win);
+  // Layout and theme stay put between the theme switches below, so element
+  // boxes and computed styles are read once per element. clearCaches runs
+  // after every switch. Boxes are taken at the top scroll position; the
+  // overlap pass scrolls and reads its own fresh boxes.
+  let styles = new Map();
+  let boxes = new Map();
+  const clearCaches = () => { styles = new Map(); boxes = new Map(); };
+  const styleOf = (el) => {
+    let style = styles.get(el);
+    if (!style) { style = win.getComputedStyle(el); styles.set(el, style); }
+    return style;
+  };
+  const rectOf = (el) => {
+    let rect = boxes.get(el);
+    if (!rect) { rect = el.getBoundingClientRect(); boxes.set(el, rect); }
+    return rect;
+  };
   const innerWidth = win.innerWidth;
   const sample = (list) => list.slice(0, 3).map(describe);
 
@@ -24,6 +46,7 @@ function craftProbe(frame, surface) {
     const button = document.querySelector("[data-theme-toggle]");
     if (surface === "slides") document.dispatchEvent(new win.KeyboardEvent("keydown", { key: "T" }));
     else if (button) button.click();
+    clearCaches();
     return before !== root.dataset.theme;
   }
 
@@ -64,28 +87,38 @@ function craftProbe(frame, surface) {
   if (surface !== "interface") return result;
 
   const visible = (el) => el.checkVisibility({ contentVisibilityAuto: true, opacityProperty: true, visibilityProperty: true })
-    && el.getBoundingClientRect().width > 0 && !el.closest(".sr-only,.icon-sprite,svg");
+    && rectOf(el).width > 0 && !el.closest(".sr-only,.icon-sprite,svg");
   const elements = [...document.body.querySelectorAll("*")].filter(visible);
 
-  const bordered = elements.filter((el) => el.getBoundingClientRect().width > 8 && !el.closest("table"));
+  const bordered = elements.filter((el) => rectOf(el).width > 8 && !el.closest("table"));
   const owns = (el, side) => parseFloat(styleOf(el)[`border${side}Width`]) > 0 && styleOf(el)[`border${side}Style`] !== "none";
-  const tops = bordered.filter((el) => owns(el, "Top"));
-  const doubleBorders = bordered.filter((el) => owns(el, "Bottom")).filter((a) => tops.some((b) => {
-    if (a === b) return false;
-    const ar = a.getBoundingClientRect();
-    const br = b.getBoundingClientRect();
-    if (Math.abs(ar.bottom - br.top) > 0.75) return false;
-    const overlap = Math.min(ar.right, br.right) - Math.max(ar.left, br.left);
-    return overlap > 8 && overlap >= Math.min(ar.width, br.width) * 0.8;
-  }));
+  // Top borders sorted by their top edge, so each bottom border looks only
+  // at the tops within 0.75 px of it instead of at every top on the page.
+  const tops = bordered.filter((el) => owns(el, "Top")).map((el) => [el, rectOf(el)]).sort((a, b) => a[1].top - b[1].top);
+  const firstTop = (y) => {
+    let low = 0;
+    let high = tops.length;
+    while (low < high) { const mid = (low + high) >> 1; if (tops[mid][1].top < y) low = mid + 1; else high = mid; }
+    return low;
+  };
+  const doubleBorders = bordered.filter((el) => owns(el, "Bottom")).filter((a) => {
+    const ar = rectOf(a);
+    for (let i = firstTop(ar.bottom - 0.75); i < tops.length && tops[i][1].top <= ar.bottom + 0.75; i += 1) {
+      const [b, br] = tops[i];
+      if (a === b) continue;
+      const overlap = Math.min(ar.right, br.right) - Math.max(ar.left, br.left);
+      if (overlap > 8 && overlap >= Math.min(ar.width, br.width) * 0.8) return true;
+    }
+    return false;
+  });
   const pageTabs = [
     ...document.querySelectorAll(".workspace-head + .tabs:not(.tabs--page)"),
     // The section bar spans the full width of the header above it. Without
     // a header in front of it, the window width is the measure.
     ...[...document.querySelectorAll(".tabs--page > .tablist")].filter((el) => {
-      const r = el.getBoundingClientRect();
+      const r = rectOf(el);
       const head = el.parentElement.previousElementSibling;
-      const frame = head?.matches(".workspace-head") ? head.getBoundingClientRect() : { left: 0, right: root.clientWidth };
+      const frame = head?.matches(".workspace-head") ? rectOf(head) : { left: 0, right: root.clientWidth };
       return Math.abs(r.left - frame.left) > 0.5 || Math.abs(r.right - frame.right) > 0.5;
     }),
   ];
@@ -104,7 +137,7 @@ function craftProbe(frame, surface) {
     const s = styleOf(el);
     if (s.overflowX !== "visible") return false;
     const t = textRect(el);
-    const box = el.getBoundingClientRect();
+    const box = rectOf(el);
     return t.width > 0 && (t.right > box.right + 2 || t.left < box.left - 2);
   });
   const clipped = prose.filter((el) => {
@@ -119,7 +152,25 @@ function craftProbe(frame, surface) {
   const titleSize = title ? parseFloat(styleOf(title).fontSize) : Infinity;
   const headingScale = [...document.querySelectorAll("h2,h3,h4,h5,h6")].filter(visible).filter((el) => parseFloat(styleOf(el).fontSize) > titleSize + 0.5);
 
-  const pinned = (el) => { for (let p = el; p; p = p.parentElement) if (["fixed", "sticky"].includes(styleOf(p).position)) return true; return false; };
+  // A heading belongs to the content under it, so it needs a visible gap there.
+  // Without one it reads as part of that block. This happens when a broader
+  // selector, such as "main ul { margin: 0 }", overrides the block's own margin.
+  const stuck = [...document.querySelectorAll("h1,h2,h3,h4,h5,h6")].filter(visible).filter((heading) => {
+    let next = heading.nextElementSibling;
+    while (next && !visible(next)) next = next.nextElementSibling;
+    if (!next) return false;
+    const text = textRect(heading);
+    const box = rectOf(next);
+    if (box.top < text.bottom - 1 || Math.min(text.right, box.right) - Math.max(text.left, box.left) < 8) return false;
+    return box.top - text.bottom < parseFloat(styleOf(heading).fontSize) * HEADING_GAP;
+  });
+
+  const pinnedMemo = new Map();
+  const pinned = (el) => {
+    if (!el) return false;
+    if (!pinnedMemo.has(el)) pinnedMemo.set(el, ["fixed", "sticky"].includes(styleOf(el).position) || pinned(el.parentElement));
+    return pinnedMemo.get(el);
+  };
   const placed = prose.filter((el) => !pinned(el)).map((el) => [el, textRect(el)]).filter(([, r]) => r.width > 2 && r.height > 2);
   const overlaps = [];
   for (let i = 0; i < placed.length && overlaps.length < 10; i += 1) {
@@ -142,12 +193,12 @@ function craftProbe(frame, surface) {
   }
   win.scrollTo({ top: 0, behavior: "instant" });
 
-  const parse = (value) => {
-    const m = value.match(/rgba?\(([^)]+)\)/);
-    if (!m) return null;
-    const [r, g, b, a = 1] = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
-    return { r, g, b, a };
-  };
+  // Any CSS color: rgb, oklch, color-mix and the rest go through a canvas.
+  const parse = parseColor;
+  // A color inside a gradient: a function with one level of nesting, such
+  // as color-mix(in oklch, oklch(...) 25%, ...), a hex value or a keyword.
+  const COLOR = String.raw`(?:[a-z-]+\((?:[^()]|\([^()]*\))*\)|#[0-9a-f]+|[a-z]+)`;
+  const SOLID_GRADIENT = new RegExp(`linear-gradient\\((${COLOR}),\\s*(${COLOR})\\)`, "gi");
   const blend = (top, bottom) => ({
     r: top.r * top.a + bottom.r * (1 - top.a),
     g: top.g * top.a + bottom.g * (1 - top.a),
@@ -160,17 +211,35 @@ function craftProbe(frame, surface) {
   };
   // Backdrop from top to bottom. For each ancestor, solid gradients come first in
   // declaration order, then the background color. Collection stops at the first opaque color.
+  // Each element's own layers are read once per theme. The ancestor walk
+  // then costs no style reads for the elements that share a parent.
+  let ownLayers = new Map();
+  const layersOf = (p) => {
+    if (!ownLayers.has(p)) {
+      const s = styleOf(p);
+      const layers = [];
+      let image = false;
+      let opaque = false;
+      if (s.backgroundImage.includes("url(")) image = true;
+      else {
+        for (const m of s.backgroundImage.matchAll(SOLID_GRADIENT)) {
+          if (m[1] === m[2]) layers.push(parse(m[1]));
+        }
+        const color = parse(s.backgroundColor);
+        if (color && color.a > 0) layers.push(color);
+        opaque = Boolean(color && color.a >= 1);
+      }
+      ownLayers.set(p, { image, opaque, layers: layers.filter(Boolean) });
+    }
+    return ownLayers.get(p);
+  };
   const backdrop = (el) => {
     const layers = [];
     for (let p = el; p; p = p.parentElement) {
-      const s = styleOf(p);
-      if (s.backgroundImage.includes("url(")) return null;
-      for (const m of s.backgroundImage.matchAll(/linear-gradient\((rgba?\([^)]+\)),\s*(rgba?\([^)]+\))\)/g)) {
-        if (m[1] === m[2]) layers.push(parse(m[1]));
-      }
-      const color = parse(s.backgroundColor);
-      if (color && color.a > 0) layers.push(color);
-      if (color && color.a >= 1) break;
+      const own = layersOf(p);
+      if (own.image) return null;
+      layers.push(...own.layers);
+      if (own.opaque) break;
     }
     let base = { r: 255, g: 255, b: 255, a: 1 };
     for (const layer of layers.reverse()) base = blend(layer, base);
@@ -194,12 +263,15 @@ function craftProbe(frame, surface) {
   // Second theme: through the toggle when there is a shell, otherwise through the attribute.
   const before = root.dataset.theme;
   if (!toggleTheme()) root.dataset.theme = before === "light" ? "dark" : "light";
+  clearCaches();
+  ownLayers = new Map();
   contrast.push(...lowContrast(root.dataset.theme));
 
   const inSentence = (el) => el.matches("a") && [...el.parentElement.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim());
   const smallTargets = elements.filter((el) => el.matches("button,a[href],input:not([type=hidden]),select,textarea,summary,[role=tab]") && !inSentence(el)).filter((el) => {
-    const own = el.getBoundingClientRect();
-    const label = el.closest("label")?.getBoundingClientRect() || own;
+    const own = rectOf(el);
+    const labelEl = el.closest("label");
+    const label = labelEl ? rectOf(labelEl) : own;
     return Math.max(own.height, label.height) < 24 || Math.max(own.width, label.width) < 24;
   });
 
@@ -211,6 +283,7 @@ function craftProbe(frame, surface) {
     clipped: sample(clipped), clippedCount: clipped.length,
     tiny: sample(tiny), tinyCount: tiny.length,
     headingScale: sample(headingScale), headingScaleCount: headingScale.length,
+    stuck: sample(stuck), stuckCount: stuck.length,
     contrast: contrast.slice(0, 3), contrastCount: contrast.length,
     smallTargets: sample(smallTargets), smallTargetsCount: smallTargets.length,
   });

@@ -1,3 +1,8 @@
+# Release archives must match byte for byte on every system, so text files
+# check out with LF even where core.autocrlf is on. build.py also turns CRLF
+# into LF when it writes an archive, for checkouts made before this line.
+* text=auto eol=lf
+
 # Keep third-party code and generated baselines out of the language stats.
 assets/slides/vendor/** linguist-vendored
 tests/visual/baseline/** linguist-generated

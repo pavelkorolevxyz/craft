@@ -1,7 +1,8 @@
 PYTHON ?= python3
 TESTS = test-scaffold test-compose test-probe test-deck-release test-release
+SMOKE = smoke-interfaces smoke-slides smoke-site
 
-.PHONY: help check css-audit smoke test $(TESTS) verify render visual-test visual-update release-test dist all ci clean
+.PHONY: help check css-audit smoke $(SMOKE) test $(TESTS) verify render visual-test visual-update release-test dist all ci clean
 
 # Stages grow in cost and shrink in how often they are needed:
 #   0 check   contracts, no browser             every edit
@@ -23,16 +24,24 @@ help:
 	  'make css-audit     Show usage of public CSS classes' \
 	  'make clean         Remove generated artifacts and dist'
 
+# check.py runs the CSS API audit with the same rules as audit_css.py --fail-on-unused.
 check:
 	$(PYTHON) scripts/check.py
-	$(PYTHON) scripts/audit_css.py --fail-on-unused
 
 css-audit:
 	$(PYTHON) scripts/audit_css.py
 
 smoke:
+	$(MAKE) -j3 --output-sync=target $(SMOKE)
+
+smoke-interfaces:
 	$(PYTHON) scripts/check_project.py catalog/interfaces --resource-root .
+
+smoke-slides:
 	$(PYTHON) scripts/check_project.py catalog/slides --resource-root .
+
+smoke-site:
+	$(PYTHON) scripts/check_project.py site/index.html --resource-root .
 
 test:
 	$(MAKE) -j4 --output-sync=target $(TESTS)
