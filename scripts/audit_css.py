@@ -12,12 +12,16 @@ from pathlib import Path
 from lib import ASSETS, MANIFEST, ROOT
 
 CLASS = re.compile(r"\.(-?[_a-zA-Z]+[\w-]*)")
+COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
+# A class name is a whole run of word characters and hyphens in the text.
+TOKEN = re.compile(r"[\w-]+")
 
 
 def class_definitions(paths: list[Path]) -> dict[str, list[str]]:
     definitions: dict[str, list[str]] = defaultdict(list)
     for path in paths:
-        text = path.read_text(encoding="utf-8")
+        # A class named in a comment, such as `[data-reveal] .something`, is not defined.
+        text = COMMENT.sub("", path.read_text(encoding="utf-8"))
         for match in re.finditer(r"([^{}]+)\{", text):
             selector = match.group(1)
             for name in CLASS.findall(selector):
@@ -27,12 +31,9 @@ def class_definitions(paths: list[Path]) -> dict[str, list[str]]:
     return dict(definitions)
 
 
-def contains(text: str, name: str) -> bool:
-    return bool(re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", text))
-
-
-def read_all(paths: list[Path]) -> str:
-    return "\n".join(path.read_text(encoding="utf-8", errors="ignore") for path in paths if path.is_file())
+def read_all(paths: list[Path]) -> set[str]:
+    """Every token of the files. A name is used when it stands alone, not inside a longer name."""
+    return {token for path in paths if path.is_file() for token in TOKEN.findall(path.read_text(encoding="utf-8", errors="ignore"))}
 
 
 def audit() -> dict[str, object]:
@@ -58,15 +59,15 @@ def audit() -> dict[str, object]:
     catalog_classes = {name for surface in MANIFEST["surfaces"].values() for name in surface.get("catalogCssClasses", [])}
     unknown_dynamic = (dynamic | catalog_classes) - set(definitions)
     assert not unknown_dynamic, f"registered classes are not defined: {', '.join(sorted(unknown_dynamic))}"
-    missing_catalog_classes = {name for name in catalog_classes if not contains(catalog_text, name)}
+    missing_catalog_classes = {name for name in catalog_classes if name not in catalog_text}
     assert not missing_catalog_classes, f"catalog does not show classes: {', '.join(sorted(missing_catalog_classes))}"
     groups: dict[str, list[str]] = {"runtime": [], "documented": [], "catalogOnly": [], "unused": []}
     for name in sorted(definitions):
-        if name in dynamic or name in catalog_classes or contains(public_text, name):
+        if name in dynamic or name in catalog_classes or name in public_text:
             groups["runtime"].append(name)
-        elif contains(reference_text, name):
+        elif name in reference_text:
             groups["documented"].append(name)
-        elif contains(catalog_text, name):
+        elif name in catalog_text:
             groups["catalogOnly"].append(name)
         else:
             groups["unused"].append(name)

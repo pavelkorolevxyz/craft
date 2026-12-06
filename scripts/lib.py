@@ -9,6 +9,7 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -21,12 +22,27 @@ def run(*args: str | Path, cwd: Path = ROOT, capture: bool = True) -> subprocess
     return subprocess.run(command, cwd=cwd, check=True, text=True, capture_output=capture)
 
 
+BROWSER = MANIFEST["browser"]
+VIEWPORTS: tuple[tuple[int, int], ...] = tuple((width, height) for width, height in BROWSER["viewports"])
+
+
 def chromium() -> str:
+    """CHROMIUM wins. Then the names in craft.json on PATH, then the macOS and Windows install paths.
+
+    cdp.mjs walks the same list in the same order.
+    """
     configured = os.environ.get("CHROMIUM")
-    found = configured or shutil.which("chromium") or shutil.which("chromium-browser") or shutil.which("google-chrome")
-    if not found:
-        raise SystemExit("Chromium is required. If it is not on PATH, set CHROMIUM=/path/to/browser.")
-    return found
+    if configured:
+        return configured
+    for candidate in BROWSER["chromium"]:
+        if "/" not in candidate:
+            found = shutil.which(candidate)
+        else:
+            expanded = os.path.expanduser(os.path.expandvars(candidate))
+            found = expanded if "$" not in expanded and os.path.isfile(expanded) else None
+        if found:
+            return found
+    raise SystemExit("Chromium is required. If it is not on PATH, set CHROMIUM=/path/to/browser.")
 
 
 def node() -> str:
@@ -37,7 +53,12 @@ def node() -> str:
 
 
 class BrowserSession:
-    """One Chromium for a test run instead of a cold start per page (browser_session.mjs)."""
+    """One Chromium for a test run instead of a cold start per page (browser_session.mjs).
+
+    Requests may come from several threads at once; the session runs up to
+    four of them in parallel. While it is open, CRAFT_CDP_ENDPOINT points
+    child processes (page_check.mjs, deck_probe.mjs) at the same browser.
+    """
 
     _shared: "BrowserSession | None" = None
 
@@ -46,7 +67,14 @@ class BrowserSession:
             [node(), str(ROOT / "scripts/browser_session.mjs")],
             cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
         )
+        self._lock = threading.Lock()
+        self._pending: dict[int, list] = {}
+        self._next = 0
+        self._reader = threading.Thread(target=self._read, daemon=True)
+        self._reader.start()
         atexit.register(self.close)
+        self.endpoint = self.request(op="endpoint")["endpoint"]
+        os.environ["CRAFT_CDP_ENDPOINT"] = self.endpoint
 
     @classmethod
     def shared(cls) -> "BrowserSession":
@@ -54,11 +82,32 @@ class BrowserSession:
             cls._shared = cls()
         return cls._shared
 
+    def _read(self) -> None:
+        assert self.process.stdout
+        for line in self.process.stdout:
+            answer = json.loads(line or "{}")
+            with self._lock:
+                slot = self._pending.pop(answer.pop("id", None), None)
+            if slot:
+                slot[1] = answer
+                slot[0].set()
+        # The session ended: wake every waiting request.
+        with self._lock:
+            for slot in self._pending.values():
+                slot[0].set()
+            self._pending.clear()
+
     def request(self, **payload: object) -> dict:
-        assert self.process.stdin and self.process.stdout
-        self.process.stdin.write(json.dumps(payload) + "\n")
-        self.process.stdin.flush()
-        answer = json.loads(self.process.stdout.readline() or "{}")
+        assert self.process.stdin
+        slot: list = [threading.Event(), {}]
+        with self._lock:
+            self._next += 1
+            ident = self._next
+            self._pending[ident] = slot
+            self.process.stdin.write(json.dumps({"id": ident, **payload}) + "\n")
+            self.process.stdin.flush()
+        slot[0].wait()
+        answer = slot[1]
         if "error" in answer or not answer:
             raise AssertionError(f"browser session: {answer.get('error', 'no answer')}")
         return answer
@@ -74,7 +123,10 @@ class BrowserSession:
         return self.request(op="shot", url=url, width=width, height=height, path=str(target))["bytes"]
 
     def close(self) -> None:
+        if os.environ.get("CRAFT_CDP_ENDPOINT") == getattr(self, "endpoint", None):
+            os.environ.pop("CRAFT_CDP_ENDPOINT", None)
         if self.process.poll() is None:
+            assert self.process.stdin
             self.process.stdin.close()
             try:
                 self.process.wait(timeout=10)

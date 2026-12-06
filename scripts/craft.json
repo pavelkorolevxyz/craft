@@ -2,6 +2,25 @@
   "name": "Craft",
   "version": "1.1.1",
   "language": "en",
+  "browser": {
+    "viewports": [[1440, 900], [390, 844], [320, 720]],
+    "chromium": [
+      "chromium",
+      "chromium-browser",
+      "google-chrome",
+      "google-chrome-stable",
+      "chrome",
+      "/Applications/Chromium.app/Contents/MacOS/Chromium",
+      "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+      "~/Applications/Chromium.app/Contents/MacOS/Chromium",
+      "~/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+      "${PROGRAMFILES}/Google/Chrome/Application/chrome.exe",
+      "${PROGRAMFILES(X86)}/Google/Chrome/Application/chrome.exe",
+      "${LOCALAPPDATA}/Google/Chrome/Application/chrome.exe",
+      "${PROGRAMFILES}/Chromium/Application/chrome.exe",
+      "${LOCALAPPDATA}/Chromium/Application/chrome.exe"
+    ]
+  },
   "surfaces": {
     "interface": {
       "templates": [
