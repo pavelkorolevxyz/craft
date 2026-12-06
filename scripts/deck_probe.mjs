@@ -992,13 +992,19 @@ try {
   });
 
   // ---------- network and errors ----------
-  // The same rule as validate_reference() in check_project.py: only https
-  // from an allowed host in a web deck, and a pinned host needs a version.
+  // The same rule as validate_reference() and pinned() in check_project.py:
+  // only https from an allowed host in a web deck, and on a pinned host the
+  // path must match one of delivery.pinnedPaths, where {version} stands for
+  // delivery.versionPattern. A pinned host without path rules fails every path.
+  const pinnedPaths = Object.fromEntries(Object.entries(delivery.pinnedPaths || {}).map(([host, patterns]) => [
+    host, patterns.map((pattern) => new RegExp(pattern.replaceAll('{version}', delivery.versionPattern))),
+  ]));
+  const pinned = (host, path) => !pinnedHosts.has(host) || (pinnedPaths[host] || []).some((pattern) => pattern.test(path));
   for (const url of new Set(requests)) {
     if (!/^https?:/.test(url)) continue;
     const parsed = new URL(url);
     if (!webDelivery || parsed.protocol !== 'https:' || !allowedHosts.has(parsed.hostname)) error('network', null, `the deck makes a network request: ${url}`);
-    else if (pinnedHosts.has(parsed.hostname) && !pinnedVersion.test(parsed.pathname)) {
+    else if (!pinned(parsed.hostname, parsed.pathname)) {
       error('network', null, `unpinned CDN request: ${url}. Name an exact version, for example https://unpkg.com/lodash@4.17.21/lodash.min.js`);
     }
   }

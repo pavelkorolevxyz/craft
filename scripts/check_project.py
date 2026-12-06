@@ -25,10 +25,27 @@ CSS_CLASS = re.compile(r"\.(-?[_a-zA-Z][\w-]*)")
 CRAFT_CSS = {"tokens.css", "theme.css", "base.css", "slides.css"}
 # One definition for web delivery, shared with deck_probe.mjs: the hosts an
 # https asset may come from, and the package CDNs that need a pinned version.
+# pinnedPaths lists, per host, where the version must sit: on the package or
+# repo segment of the path. {version} stands for versionPattern.
 DELIVERY = MANIFEST["delivery"]
 ALLOWED_HOSTS = set(DELIVERY["allowedHosts"])
 PINNED_HOSTS = set(DELIVERY["pinnedHosts"])
-PINNED_VERSION = re.compile(DELIVERY["versionPattern"])
+PINNED_PATHS = {
+    host: [re.compile(pattern.replace("{version}", DELIVERY["versionPattern"])) for pattern in patterns]
+    for host, patterns in DELIVERY.get("pinnedPaths", {}).items()
+}
+# Resource hints open a connection and load nothing.
+HINT_RELS = {"preconnect", "dns-prefetch"}
+
+
+def pinned(host: str | None, path: str) -> bool:
+    """True when the URL needs no pin or names an exact version where deck_probe.mjs expects it.
+
+    A pinned host without path rules fails every path.
+    """
+    return host not in PINNED_HOSTS or any(pattern.search(path) for pattern in PINNED_PATHS.get(host, []))
+
+
 VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 
 
@@ -67,7 +84,8 @@ class ProjectParser(HTMLParser):
         if tag == "video":
             self.videos.append(values)
         self.track_qr(tag, classes, values)
-        if tag == "link" and values.get("href"):
+        hint = tag == "link" and bool(HINT_RELS & set((values.get("rel") or "").lower().split()))
+        if tag == "link" and values.get("href") and not hint:
             self.assets.append(values["href"] or "")
         if tag in {"script", "img", "source", "video", "audio", "track", "iframe", "embed"} and values.get("src"):
             self.assets.append(values["src"] or "")
@@ -85,7 +103,12 @@ class ProjectParser(HTMLParser):
             self.assets.extend(css_references(values["style"] or ""))
 
     def track_qr(self, tag: str, classes: list[str], values: dict[str, str | None]) -> None:
-        if self.qr_depth is not None:
+        # The .qr element itself counts as part of its block: <svg class="qr"
+        # fill="currentColor"> paints its modules, and <img class="qr"> is an image.
+        starts = self.qr_depth is None and "qr" in classes
+        if starts:
+            self.qr_blocks.append({"img": False, "use": False, "paints": []})
+        if self.qr_depth is not None or starts:
             block = self.qr_blocks[-1]
             block["img"] |= tag == "img"
             block["use"] |= tag == "use"
@@ -97,9 +120,8 @@ class ProjectParser(HTMLParser):
         if tag in VOID_TAGS:
             return
         self.depth += 1
-        if self.qr_depth is None and "qr" in classes:
+        if starts:
             self.qr_depth = self.depth
-            self.qr_blocks.append({"img": False, "use": False, "paints": []})
 
     def handle_endtag(self, tag: str) -> None:
         if tag == "style":
@@ -141,7 +163,7 @@ def validate_reference(root: Path, base: Path, value: str, origin: Path, web: bo
         allowed = web and parsed.scheme == "https" and parsed.hostname in ALLOWED_HOSTS
         detail = "external asset not on the allowlist" if web else "external asset in a local project"
         assert allowed, f"{detail} in {origin.relative_to(root)}: {reference}"
-        assert parsed.hostname not in PINNED_HOSTS or PINNED_VERSION.search(parsed.path), (
+        assert pinned(parsed.hostname, parsed.path), (
             f"unpinned CDN asset in {origin.relative_to(root)}: {reference}. "
             "Name an exact version, for example https://unpkg.com/lodash@4.17.21/lodash.min.js"
         )
@@ -216,13 +238,20 @@ def unnumbered_bullets(markup: str) -> int:
 
 
 # The number deck.js animates in a data-count element, per language. These are
-# the regular expressions of animateCounter() in assets/slides/deck.js.
+# the regular expressions of readCounter() in assets/slides/deck.js, with the
+# same marks. In English a comma or a no-break space (U+00A0, U+202F) groups
+# digits and a dot is the decimal mark. In other languages a space or a
+# no-break space groups digits, and one comma or dot is the decimal mark.
 RUNTIME_COUNT = {
-    True: re.compile(r"-?\d{1,3}(?:[,  ]\d{3})+(?:\.\d+)?|-?\d+(?:\.\d+)?"),
-    False: re.compile(r"-?\d(?:[\d   ]*\d)?(?:[.,]\d+)?"),
+    True: re.compile("-?\\d{1,3}(?:[,\u00a0\u202f]\\d{3})+(?:\\.\\d+)?|-?\\d+(?:\\.\\d+)?"),
+    False: re.compile("-?\\d(?:[\\d \u00a0\u202f]*\\d)?(?:[.,]\\d+)?"),
 }
-# What a reader takes for one number: digits joined by group marks, spaces or a decimal point.
-WRITTEN_NUMBER = re.compile(r"\d(?:[\d   ]|[,.](?=\d))*")
+RUNTIME_DECIMAL = {True: re.compile(r"\."), False: re.compile(r"[.,]")}
+RUNTIME_GROUP = {True: re.compile("[,\u00a0\u202f]"), False: re.compile("[ \u00a0\u202f]")}
+# What a reader takes for one number: digits joined by spaces, group marks or
+# a decimal point. Each joint must sit between two digits, so the space in
+# "12,400 users" or "1.5 s" ends the number.
+WRITTEN_NUMBER = re.compile("\\d(?:\\d|[ \u00a0\u202f,.](?=\\d))*")
 
 
 def check_counter(value: str, english: bool) -> None:
@@ -246,8 +275,9 @@ def check_counter(value: str, english: bool) -> None:
             f'counter number "{shown}" reads as {token.replace(",", ".")} in {language}: the comma is the decimal mark. '
             f"For thousands write {sample}"
         )
-    integer = token.split("." if english else ",", 1)[0]
-    plain = re.sub(r"[,  ]", "", integer)
+    # The integer part ends at the decimal mark deck.js accepts for the language.
+    integer = RUNTIME_DECIMAL[english].split(token, 1)[0]
+    plain = RUNTIME_GROUP[english].sub("", integer)
     if len(plain) >= 5:
         assert integer != plain, f'counter number "{shown}" has no group separator: write {sample}'
 
@@ -444,11 +474,20 @@ def check_deck(index: Path, level: str = "full", shots: Path | None = None, only
     # deck has errors and with 2 when the probe itself could not run.
     try:
         output = run(*command).stdout
+        errors = ""
     except subprocess.CalledProcessError as failure:
         output = failure.stdout if failure.returncode in (1, 2) else ""
+        errors = failure.stderr or ""
         if not output:
             raise AssertionError(f"the deck probe did not run: {(failure.stderr or failure.stdout or '').strip()[-600:]}") from None
-    report = json.loads(output)
+    # A crash can print a stack trace instead of the report. Show both
+    # streams as a check failure, not as a Python traceback.
+    try:
+        report = json.loads(output)
+    except json.JSONDecodeError:
+        raise AssertionError(
+            f"the deck probe printed no JSON report.\nstdout: {output.strip()[-600:]}\nstderr: {errors.strip()[-600:]}"
+        ) from None
     for item in report["warnings"]:
         print(f"! {format_issue(item)}")
     if report["errors"]:

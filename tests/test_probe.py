@@ -309,6 +309,53 @@ def check_cdn_pinning(root: Path) -> None:
         print(f"✓ {name}")
 
 
+# Shared cases for the pinning rule in craft.json: check_project.pinned() and
+# the network check of deck_probe.mjs must give the same answer for each URL.
+SHA = "0123456789abcdef0123456789abcdef01234567"
+CDN_CASES = (
+    ("https://unpkg.com/lodash@4.17.21/lodash.min.js", True),
+    ("https://unpkg.com/@scope/pkg@1.2.3/dist/x.js", True),
+    ("https://unpkg.com/three@0.160.0", True),
+    ("https://unpkg.com/lodash/lodash.min.js", False),
+    ("https://unpkg.com/example/assets@1.2.3/icon.svg", False),
+    ("https://unpkg.com/lodash/foo@1.2.3/bar.js", False),
+    ("https://unpkg.com/@scope/pkg/x@1.2.3/y.js", False),
+    ("https://cdn.jsdelivr.net/npm/dayjs@1.11.10/dayjs.min.js", True),
+    ("https://cdn.jsdelivr.net/npm/@scope/pkg@1.2.3-beta.1/+esm", True),
+    ("https://cdn.jsdelivr.net/npm/dayjs/dayjs.min.js", False),
+    ("https://cdn.jsdelivr.net/gh/user/repo@v1.2.3/file.js", True),
+    (f"https://cdn.jsdelivr.net/gh/user/repo@{SHA}/file.js", True),
+    ("https://cdn.jsdelivr.net/gh/user/repo@main/file.js", False),
+    ("https://cdn.jsdelivr.net/combine/npm/lodash@4.17.21,npm/dayjs@1.11.10", True),
+    ("https://cdn.jsdelivr.net/combine/npm/lodash@4.17.21/lodash.min.js,gh/user/repo@abc1234/x.js", True),
+    ("https://cdn.jsdelivr.net/combine/npm/lodash,npm/dayjs@1.11.10", False),
+    ("https://cdn.jsdelivr.net/combine/npm/dayjs@1.11.10,npm/lodash", False),
+    ("https://fonts.googleapis.com/css2?family=Inter", True),
+)
+
+
+def check_cdn_rule_parity(root: Path) -> None:
+    """The static check and the probe read one pinning rule from craft.json and agree on every case."""
+    from urllib.parse import urlsplit
+
+    from check_project import pinned
+
+    for url, expected in CDN_CASES:
+        parts = urlsplit(url)
+        assert pinned(parts.hostname, parts.path) == expected, f"check_project: {url} should be {'pinned' if expected else 'unpinned'}"
+    urls = [url for url, _ in CDN_CASES]
+    script = f"for (const url of {json.dumps(urls)}) {{ const tag = document.createElement('script'); tag.src = url; document.head.append(tag); }}"
+    index = build(root, "cdn rule parity", LIST, js=script, delivery="web")
+    result = subprocess.run([node(), str(PROBE), str(index), "--passes", "", "--offline"], cwd=ROOT, text=True, capture_output=True, timeout=600)
+    assert result.returncode in (0, 1), f"cdn rule parity: the probe crashed: {result.stderr}{result.stdout[-600:]}"
+    report = json.loads(result.stdout)
+    messages = [item["message"] for item in report["errors"] if item["kind"] == "network"]
+    flagged = {url for url in urls if any(f"unpinned CDN request: {url}. " in message for message in messages)}
+    expected = {url for url, ok in CDN_CASES if not ok}
+    assert flagged == expected, f"deck_probe.mjs disagrees with check_project: flagged {sorted(flagged)}, expected {sorted(expected)}"
+    print("✓ the static check and the probe pin CDN URLs the same way")
+
+
 def main() -> None:
     if not QR:
         print("! qrencode not found: checking the good deck without a QR")
@@ -320,6 +367,7 @@ def main() -> None:
         root = Path(directory)
         check_interface_colors(root)
         check_cdn_pinning(root)
+        check_cdn_rule_parity(root)
         for name, slides, css, expected in STATIC_CASES:
             index = build(root, name, slides, css)
             result = subprocess.run([sys.executable, str(CHECK_PROJECT), str(index.parent), "--static-only"], cwd=ROOT, text=True, capture_output=True)

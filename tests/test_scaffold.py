@@ -240,6 +240,60 @@ def test_static_source_contracts(root: Path) -> None:
     assert_static_failure(unpinned, "unpinned CDN asset")
     pinned = edited("cdn-pinned", "interface", "</head>", '<script src="https://unpkg.com/lodash@4.17.21/lodash.min.js"></script></head>', delivery="web")
     static_ok(pinned)
+    # The version must sit on the package segment, not on a file further down.
+    deep = edited("cdn-deep-version", "interface", "</head>", '<img src="https://unpkg.com/example/assets@1.2.3/icon.svg" alt=""></head>', delivery="web")
+    assert_static_failure(deep, "unpinned CDN asset")
+    combined = edited("cdn-combine", "interface", "</head>", '<script src="https://cdn.jsdelivr.net/combine/npm/lodash,npm/dayjs@1.11.10"></script></head>', delivery="web")
+    assert_static_failure(combined, "unpinned CDN asset")
+    sha = "0123456789abcdef0123456789abcdef01234567"
+    static_ok(edited("cdn-gh-sha", "interface", "</head>", f'<script src="https://cdn.jsdelivr.net/gh/user/repo@{sha}/x.js"></script></head>', delivery="web"))
+    # A resource hint loads nothing, so it needs no version.
+    hints = '<link rel="preconnect" href="https://unpkg.com"><link rel="dns-prefetch" href="https://cdn.jsdelivr.net"></head>'
+    static_ok(edited("cdn-hints", "interface", "</head>", hints, delivery="web"))
+
+    # Paint on the .qr element itself counts, and an <img class="qr"> is an image.
+    painted = '<svg class="qr" fill="currentColor" viewBox="0 0 1 1" data-qr="x"><rect width="1" height="1"/></svg>'
+    static_ok(edited("qr-svg-itself", "slides", "\n</div>", "\n" + slide.format(key="link", body="Link" + painted)))
+    image = '<img class="qr" src="qr.png" alt="QR">'
+    image_project = edited("qr-img-itself", "slides", "\n</div>", "\n" + slide.format(key="link", body="Link" + image))
+    (image_project / "qr.png").write_bytes((ROOT / "tests/fixtures/media/clip-poster.png").read_bytes())
+    assert_static_failure(image_project, "not <img>")
+
+    # Counters read the way deck.js readCounter() reads them, per language.
+    nbsp = " "
+    for english, value in ((True, "12,400 users"), (True, "1.5 s"), (True, "12,345.67"), (True, f"12{nbsp}400"),
+                           (False, "100.5"), (False, "12.34"), (False, "2,5 с"), (False, f"12{nbsp}400 человек"), (False, f"12{nbsp}345,67")):
+        check_project_module.check_counter(value, english)
+    for english, value, expected in ((True, "12400 users", "no group separator"), (True, "1,5 s", 'animates only "1"'),
+                                     (True, "12 400 users", "plain space"), (True, "12400.5", "no group separator"),
+                                     (False, "12345.5", "no group separator"), (False, "12400,5 с", "no group separator"),
+                                     (False, "12.345.678", 'animates only "12.345"'), (False, "12,400 человек", "reads as 12.4")):
+        try:
+            check_project_module.check_counter(value, english)
+        except AssertionError as failure:
+            assert expected in str(failure), f"counter {value!r}: expected {expected!r}, got {failure}"
+        else:
+            raise AssertionError(f"counter {value!r} passed, expected {expected!r}")
+    for lang, value in (("en", "12,400 users"), ("ru", "100.5")):
+        static_ok(edited(f"count-unit-{lang}", "slides", "\n</div>", "\n" + slide.format(key="count", body=f"Count <span data-count>{value}</span>"), lang=lang))
+
+
+def test_probe_without_json(root: Path) -> None:
+    """A probe that crashes with text on stdout fails as a check, with both streams in the message."""
+    project = root / "probe-crash"
+    run(sys.executable, ROOT / "scripts/scaffold.py", project, "--surface", "slides")
+
+    def crash(*arguments: object) -> None:
+        raise subprocess.CalledProcessError(2, list(map(str, arguments)), output="Segmentation fault\n", stderr="node trace\n")
+
+    with patch.object(check_project_module, "run", side_effect=crash):
+        try:
+            check_project_module.check_deck(project / "index.html", "render")
+        except AssertionError as failure:
+            assert "Segmentation fault" in str(failure) and "node trace" in str(failure), f"the probe failure lost its output: {failure}"
+        else:
+            raise AssertionError("a probe without a JSON report passed")
+    print("✓ a probe without a JSON report fails as a check")
 
 
 def test_delivery_and_bundle(root: Path) -> None:
@@ -651,6 +705,7 @@ def main() -> None:
         test_catalog_favicons()
         test_static_resources(root)
         test_static_source_contracts(root)
+        test_probe_without_json(root)
         test_delivery_and_bundle(root)
         test_project_check_batches_browser(root)
         test_deck_target_desktop(outputs["slides-deck"], root)
