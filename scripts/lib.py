@@ -62,8 +62,13 @@ class BrowserSession:
     """
 
     _shared: "BrowserSession | None" = None
+    _shared_lock = threading.Lock()
 
     def __init__(self) -> None:
+        # A session started inside another one (a test run under make, for
+        # example) puts the outer endpoint back when it closes.
+        self._previous = os.environ.get("CRAFT_CDP_ENDPOINT")
+        self.endpoint: str | None = None
         self.process = subprocess.Popen(
             [node(), str(ROOT / "scripts/browser_session.mjs")],
             cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
@@ -71,37 +76,61 @@ class BrowserSession:
         self._lock = threading.Lock()
         self._pending: dict[int, list] = {}
         self._next = 0
+        self._ended = False
         self._reader = threading.Thread(target=self._read, daemon=True)
         self._reader.start()
         atexit.register(self.close)
-        self.endpoint = self.request(op="endpoint")["endpoint"]
+        try:
+            self.endpoint = self.request(op="endpoint")["endpoint"]
+        except BaseException:
+            self.close()
+            raise
         os.environ["CRAFT_CDP_ENDPOINT"] = self.endpoint
 
     @classmethod
     def shared(cls) -> "BrowserSession":
-        if cls._shared is None or cls._shared.process.poll() is not None:
-            cls._shared = cls()
-        return cls._shared
+        with cls._shared_lock:
+            if cls._shared is None or cls._shared.process.poll() is not None or cls._shared._ended:
+                cls._shared = cls()
+            return cls._shared
+
+    def _release_endpoint(self) -> None:
+        """Gives CRAFT_CDP_ENDPOINT back if it still points at this session."""
+        if self.endpoint and os.environ.get("CRAFT_CDP_ENDPOINT") == self.endpoint:
+            if self._previous is None:
+                os.environ.pop("CRAFT_CDP_ENDPOINT", None)
+            else:
+                os.environ["CRAFT_CDP_ENDPOINT"] = self._previous
 
     def _read(self) -> None:
         assert self.process.stdout
-        for line in self.process.stdout:
-            answer = json.loads(line or "{}")
+        try:
+            for line in self.process.stdout:
+                try:
+                    answer = json.loads(line)
+                except ValueError:
+                    continue
+                with self._lock:
+                    slot = self._pending.pop(answer.pop("id", None), None)
+                if slot:
+                    slot[1] = answer
+                    slot[0].set()
+        finally:
+            # The session ended, maybe in a crash. Child processes must not
+            # look for this browser any more, and every waiting request wakes.
             with self._lock:
-                slot = self._pending.pop(answer.pop("id", None), None)
-            if slot:
-                slot[1] = answer
-                slot[0].set()
-        # The session ended: wake every waiting request.
-        with self._lock:
-            for slot in self._pending.values():
-                slot[0].set()
-            self._pending.clear()
+                self._ended = True
+                self._release_endpoint()
+                for slot in self._pending.values():
+                    slot[0].set()
+                self._pending.clear()
 
     def request(self, **payload: object) -> dict:
         assert self.process.stdin
         slot: list = [threading.Event(), {}]
         with self._lock:
+            if self._ended:
+                raise AssertionError("browser session: the session has ended")
             self._next += 1
             ident = self._next
             self._pending[ident] = slot
@@ -124,15 +153,20 @@ class BrowserSession:
         return self.request(op="shot", url=url, width=width, height=height, path=str(target))["bytes"]
 
     def close(self) -> None:
-        if os.environ.get("CRAFT_CDP_ENDPOINT") == getattr(self, "endpoint", None):
-            os.environ.pop("CRAFT_CDP_ENDPOINT", None)
+        with self._lock:
+            self._release_endpoint()
         if self.process.poll() is None:
             assert self.process.stdin
-            self.process.stdin.close()
+            try:
+                self.process.stdin.close()
+            except OSError:
+                pass
             try:
                 self.process.wait(timeout=10)
             except subprocess.TimeoutExpired:
                 self.process.kill()
+                self.process.wait()
+        self._reader.join(timeout=5)
 
 
 def scaffold(target: Path, surface: str, template: str, title: str = "Craft check") -> None:

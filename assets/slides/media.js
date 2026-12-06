@@ -41,9 +41,12 @@
   };
   const connection = navigator.connection;
   const saveData = Boolean(connection?.saveData) || /(^|-)2g$/.test(connection?.effectiveType || '');
-  const imageRadius = number(deck.dataset.prewarmImages, saveData ? 1 : 3);
-  const videoRadius = saveData ? 0 : number(deck.dataset.prewarmVideos, 1);
-  const releaseRadius = Math.max(videoRadius + 1, number(deck.dataset.releaseVideos, 4));
+  // A radius counts whole pages, so 2.5 means 2. The release pass walks
+  // page indexes from the radius, and a fractional bound finds no page.
+  const radius = (value, fallback) => Math.floor(number(value, fallback));
+  const imageRadius = radius(deck.dataset.prewarmImages, saveData ? 1 : 3);
+  const videoRadius = saveData ? 0 : radius(deck.dataset.prewarmVideos, 1);
+  const releaseRadius = Math.max(videoRadius + 1, radius(deck.dataset.releaseVideos, 4));
 
   const pageOf = (element) => element.closest('.slide');
   const role = (video) => (['demo', 'scene', 'manual'].includes(video.dataset.media) ? video.dataset.media : video.dataset.scene ? 'scene' : 'demo');

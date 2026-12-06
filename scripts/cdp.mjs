@@ -245,10 +245,11 @@ function makePage(send, on) {
     return value;
   };
 
-  const navigate = async (url, ready = "document.readyState === 'complete'") => {
+  const navigate = async (url, ready = "document.readyState === 'complete'", { timeout = 10000 } = {}) => {
     await send('Page.navigate', { url });
     // The page may rewrite its own anchor, so only the part before # must match.
-    await until(`location.href.split('#')[0] === ${JSON.stringify(url.split('#')[0])} && (${ready})`);
+    const loaded = await until(`location.href.split('#')[0] === ${JSON.stringify(url.split('#')[0])} && (${ready})`, { timeout });
+    if (!loaded) throw Error(`${url} did not load in ${timeout / 1000} s: ${ready} stayed false`);
     await evaluate('document.fonts.ready.then(() => true)');
   };
 

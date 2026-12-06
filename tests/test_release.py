@@ -229,62 +229,68 @@ def main() -> None:
         # CRAFT_CDP_ENDPOINT, so check_project.py from the archive opens its
         # pages in this browser too instead of starting one per call.
         session = BrowserSession.shared()
+        # The pool and the session end before the temporary folder goes,
+        # also when a check fails, so no job runs on deleted files.
+        try:
+            def check_docs(page: str) -> None:
+                dumped = dump_docs(root / "catalog/interfaces" / page, 390 if page == "atoms.html" else 1440)
+                assert "<main" in dumped and "Craft" in dumped, f"{page}: docs do not open from the archive"
+                if page != "index.html":
+                    assert "data-preview-code=\"\"" in dumped and "&lt;" in dumped, f"{page}: example code not generated from the archive"
 
-        def check_docs(page: str) -> None:
-            dumped = dump_docs(root / "catalog/interfaces" / page, 390 if page == "atoms.html" else 1440)
-            assert "<main" in dumped and "Craft" in dumped, f"{page}: docs do not open from the archive"
-            if page != "index.html":
-                assert "data-preview-code=\"\"" in dumped and "&lt;" in dumped, f"{page}: example code not generated from the archive"
+            # The full check of both catalogs runs the archive's own scripts on
+            # the archive's own files, so it is not a repeat of make smoke. These
+            # checks run in the background while the project checks below go on.
+            # The interfaces check starts after the dumps, because it reads every
+            # file in the folder and the dumps add temporary pages there.
+            def check_catalog(surface: str) -> None:
+                execute(root, sys.executable, scripts / "check_project.py", root / f"catalog/{surface}", "--resource-root", root)
 
-        # The full check of both catalogs runs the archive's own scripts on
-        # the archive's own files, so it is not a repeat of make smoke. These
-        # checks run in the background while the project checks below go on.
-        # The interfaces check starts after the dumps, because it reads every
-        # file in the folder and the dumps add temporary pages there.
-        def check_catalog(surface: str) -> None:
-            execute(root, sys.executable, scripts / "check_project.py", root / f"catalog/{surface}", "--resource-root", root)
+            def check_interfaces() -> None:
+                list(pool.map(check_docs, ("index.html", "atoms.html", "organisms.html", "pages.html")))
+                check_catalog("interfaces")
 
-        def check_interfaces() -> None:
-            list(pool.map(check_docs, ("index.html", "atoms.html", "organisms.html", "pages.html")))
-            check_catalog("interfaces")
+            with ThreadPoolExecutor(max_workers=6) as pool:
+                jobs = [pool.submit(check_catalog, "slides"), pool.submit(check_interfaces)]
+                try:
+                    interface = temporary / "interface-project"
+                    execute(root, sys.executable, scripts / "scaffold.py", interface, "--surface", "interface", "--title", "Release check")
+                    execute(
+                        root,
+                        sys.executable,
+                        scripts / "compose.py",
+                        interface,
+                        "--fragment", "section",
+                        "--set", "SECTION_ID=release-section",
+                        "--set", "SECTION_TITLE=Section",
+                        "--set", "SECTION_SUMMARY=",
+                        "--html", "SECTION_CONTENT=<p>Check</p>",
+                    )
+                    execute(root, sys.executable, scripts / "check_project.py", interface)
+                    check_bundle(scripts / "bundle.py", interface, temporary)
+                    print("✓ bundle.py from the archive packs a page into one file")
+                    check_output_guards(temporary)
 
-        pool = ThreadPoolExecutor(max_workers=6)
-        jobs = [pool.submit(check_catalog, "slides"), pool.submit(check_interfaces)]
-
-        interface = temporary / "interface-project"
-        execute(root, sys.executable, scripts / "scaffold.py", interface, "--surface", "interface", "--title", "Release check")
-        execute(
-            root,
-            sys.executable,
-            scripts / "compose.py",
-            interface,
-            "--fragment", "section",
-            "--set", "SECTION_ID=release-section",
-            "--set", "SECTION_TITLE=Section",
-            "--set", "SECTION_SUMMARY=",
-            "--html", "SECTION_CONTENT=<p>Check</p>",
-        )
-        execute(root, sys.executable, scripts / "check_project.py", interface)
-        check_bundle(scripts / "bundle.py", interface, temporary)
-        print("✓ bundle.py from the archive packs a page into one file")
-        check_output_guards(temporary)
-
-        slides = temporary / "slides-project"
-        execute(root, sys.executable, scripts / "scaffold.py", slides, "--surface", "slides", "--title", "Release check")
-        execute(
-            root,
-            sys.executable,
-            scripts / "compose.py",
-            slides,
-            "--fragment", "statement",
-            "--set", "STATEMENT=Main point",
-            "--key", "thesis",
-        )
-        execute(root, sys.executable, scripts / "check_project.py", slides)
-        for job in jobs:
-            job.result()
-        pool.shutdown()
-        session.close()
+                    slides = temporary / "slides-project"
+                    execute(root, sys.executable, scripts / "scaffold.py", slides, "--surface", "slides", "--title", "Release check")
+                    execute(
+                        root,
+                        sys.executable,
+                        scripts / "compose.py",
+                        slides,
+                        "--fragment", "statement",
+                        "--set", "STATEMENT=Main point",
+                        "--key", "thesis",
+                    )
+                    execute(root, sys.executable, scripts / "check_project.py", slides)
+                    for job in jobs:
+                        job.result()
+                finally:
+                    # A failure above must not leave jobs queued behind it.
+                    for job in jobs:
+                        job.cancel()
+        finally:
+            session.close()
 
     print("Done: archives are safe, and an unpacked Craft creates, composes and checks projects on its own")
 
