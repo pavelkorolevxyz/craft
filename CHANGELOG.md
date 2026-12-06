@@ -24,17 +24,16 @@
 ### Checks and tooling
 
 - `compose.py` and `scaffold.py` fill placeholders in one pass, so a value that contains a placeholder name in double braces stays text.
-- `check_project.py` checks `url()` in `<style>` blocks, ignores videos inside comments, finds `.qr` with any attribute order, reads counters the way `deck.js` does for the deck language, and requires a pinned version on CDN URLs. The allowed hosts live in `craft.json`.
+- `check_project.py` checks `url()` in `<style>` blocks, ignores videos inside comments, finds `.qr` with any attribute order, reads counters the way `deck.js` does for the deck language, and requires a pinned version on CDN URLs. The version must sit on the package or repository segment (`pkg@1.2.3`, `gh/user/repo@sha`, each item of a jsDelivr `/combine/`), and `preconnect` links are skipped. The rule lives in `craft.json`, and the deck probe applies the same one to runtime requests.
 - The page check no longer writes a file next to your page, and it catches low contrast in `oklch()` and `color-mix()` colors.
 - `deck_map.py` counts `<img class="frag">` and other void reveal steps, so its page numbers match the deck.
 - `deck_probe.mjs` exits non-zero when a deck fails, waits on conditions instead of fixed sleeps, and accepts slow clips such as `data-playback-rate="0.25"`.
 - Chromium starts when `TMPDIR` is long, reports why it failed, is found in macOS and Windows install folders, and leaves no profile behind. The viewports and the Chromium names live once in `craft.json`.
 - `make check` runs in under a second instead of 3.6 s. `check_project.py --full` on the catalog deck takes 15 s instead of 29 s, `make test` about 19 s instead of 31 s. The tests share one Chromium.
-- `build.py`, `pages.py` and `release.py` refuse to delete the checkout or a folder they did not create.
-- `craft-complete.zip` includes `bundle.py`. Archives are byte-identical across operating systems, and CI checks the tag against `craft.json` and tests the archives before publishing.
-- `bundle.py` parses HTML. It keeps page links, `defer` and `type="module"`, drops fonts the page never uses, strips CSS comments, and stops with a clear message on a missing asset. A starter deck shrinks from 387 KB to 309 KB.
+- `build.py`, `pages.py` and `release.py` refuse to delete the checkout or a folder they did not create. `release.py --name` takes one folder name only.
+- `craft-complete.zip` includes `bundle.py`. Archives are byte-identical across operating systems and checkout line endings (`.gitattributes` keeps LF), and CI checks the tag against `craft.json` and tests the archives before publishing.
+- `bundle.py` parses HTML. It keeps page links, `defer` and `type="module"`, drops fonts the page never uses (character references count as text), strips CSS comments in linked and inline styles, and stops with a clear message on a missing asset. With highlight.js out of the starter, a bundled starter deck shrinks from 387 KB to 194 KB.
 - CI runs its browser stages as parallel jobs, and the visual comparison reuses that run's renders.
-- The deck probe applies the CDN pinning rule to the requests a deck makes at runtime, not only to its source.
 - The CSS audit counts a class as documented only where the docs write it as a class, not where the same word appears in prose.
 - `make test-release` takes about 7 s instead of 13 s: it shares one browser and runs the catalog checks in the background.
 - Every review shot names its theme and deck shots use static motion, so a render no longer depends on the system color scheme or on where the cover lanes have drifted. The visual comparison passes locally again.

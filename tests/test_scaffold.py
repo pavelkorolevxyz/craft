@@ -262,12 +262,12 @@ def test_static_source_contracts(root: Path) -> None:
     # Counters read the way deck.js readCounter() reads them, per language.
     nbsp = " "
     for english, value in ((True, "12,400 users"), (True, "1.5 s"), (True, "12,345.67"), (True, f"12{nbsp}400"),
-                           (False, "100.5"), (False, "12.34"), (False, "2,5 с"), (False, f"12{nbsp}400 человек"), (False, f"12{nbsp}345,67")):
+                           (False, "100.5"), (False, "12.34"), (False, "2,5 \u0441"), (False, f"12{nbsp}400 \u0447\u0435\u043b\u043e\u0432\u0435\u043a"), (False, f"12{nbsp}345,67")):
         check_project_module.check_counter(value, english)
     for english, value, expected in ((True, "12400 users", "no group separator"), (True, "1,5 s", 'animates only "1"'),
                                      (True, "12 400 users", "plain space"), (True, "12400.5", "no group separator"),
-                                     (False, "12345.5", "no group separator"), (False, "12400,5 с", "no group separator"),
-                                     (False, "12.345.678", 'animates only "12.345"'), (False, "12,400 человек", "reads as 12.4")):
+                                     (False, "12345.5", "no group separator"), (False, "12400,5 \u0441", "no group separator"),
+                                     (False, "12.345.678", 'animates only "12.345"'), (False, "12,400 \u0447\u0435\u043b\u043e\u0432\u0435\u043a", "reads as 12.4")):
         try:
             check_project_module.check_counter(value, english)
         except AssertionError as failure:

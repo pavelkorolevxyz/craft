@@ -71,7 +71,6 @@ const delivery = registry.delivery || {
 };
 const allowedHosts = new Set(delivery.allowedHosts || []);
 const pinnedHosts = new Set(delivery.pinnedHosts || []);
-const pinnedVersion = new RegExp(delivery.versionPattern || '(?!)');
 const offline = args.includes('--offline');
 // Layouts with a registered fragment are built with compose.py. The others
 // come from the catalog examples.
