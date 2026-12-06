@@ -13,11 +13,13 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
+from html import unescape as html_unescape
 from pathlib import Path, PurePosixPath
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-from lib import ROOT, chromium_args, chromium_env
+from lib import ROOT, BrowserSession, chromium_env
 
 FORBIDDEN_PARTS = {"tests", "docs", "examples", "output", "artifacts"}
 # Written out here instead of imported from build.py, so a command that the
@@ -111,6 +113,29 @@ def check_bundle(bundler: Path, project: Path, root: Path) -> None:
     index.write_text(original, encoding="utf-8")
 
 
+# Added to a copy of a docs page. It sets a new title once the page has
+# loaded and docs.js has filled every example code block, and the session
+# dump waits for that title.
+READY = (
+    "<script>addEventListener('load', () => {"
+    "const filled = () => [...document.querySelectorAll('[data-preview-code]')].every((code) => code.firstChild);"
+    "const wait = () => (filled() ? (document.title += ' (ready)') : setTimeout(wait, 10)); wait();"
+    "});</script></body>"
+)
+
+
+def dump_docs(page: Path, width: int) -> str:
+    """The DOM of a docs page from the archive, read in the shared browser."""
+    html = page.read_text(encoding="utf-8")
+    probe = page.with_name(f"__ready-{page.name}")
+    probe.write_text(html.replace("</body>", READY, 1), encoding="utf-8")
+    title = re.search(r"<title>([^<]*)</title>", html)
+    try:
+        return BrowserSession.shared().dump(probe.as_uri(), width, 900, html_unescape(title.group(1)) if title else "")
+    finally:
+        probe.unlink(missing_ok=True)
+
+
 def check_output_guards(root: Path) -> None:
     """build.py and pages.py refuse to replace the checkout or a folder they did not write."""
     build = ROOT / "scripts/build.py"
@@ -200,14 +225,31 @@ def main() -> None:
         # Same bytes no matter which system built the archive.
         with zipfile.ZipFile(complete) as package:
             assert all(info.create_system == 3 for info in package.infolist()), "archive entries do not say Unix"
-        execute(root, sys.executable, scripts / "check_project.py", root / "catalog/interfaces", "--resource-root", root)
-        execute(root, sys.executable, scripts / "check_project.py", root / "catalog/slides", "--resource-root", root)
-        for page in ("index.html", "atoms.html", "organisms.html", "pages.html"):
-            source = root / "catalog/interfaces" / page
-            dumped = execute(root, *chromium_args(390 if page == "atoms.html" else 1440, 900), "--dump-dom", source.as_uri()).stdout
+        # One Chromium for the rest of the run. The session sets
+        # CRAFT_CDP_ENDPOINT, so check_project.py from the archive opens its
+        # pages in this browser too instead of starting one per call.
+        session = BrowserSession.shared()
+
+        def check_docs(page: str) -> None:
+            dumped = dump_docs(root / "catalog/interfaces" / page, 390 if page == "atoms.html" else 1440)
             assert "<main" in dumped and "Craft" in dumped, f"{page}: docs do not open from the archive"
             if page != "index.html":
                 assert "data-preview-code=\"\"" in dumped and "&lt;" in dumped, f"{page}: example code not generated from the archive"
+
+        # The full check of both catalogs runs the archive's own scripts on
+        # the archive's own files, so it is not a repeat of make smoke. These
+        # checks run in the background while the project checks below go on.
+        # The interfaces check starts after the dumps, because it reads every
+        # file in the folder and the dumps add temporary pages there.
+        def check_catalog(surface: str) -> None:
+            execute(root, sys.executable, scripts / "check_project.py", root / f"catalog/{surface}", "--resource-root", root)
+
+        def check_interfaces() -> None:
+            list(pool.map(check_docs, ("index.html", "atoms.html", "organisms.html", "pages.html")))
+            check_catalog("interfaces")
+
+        pool = ThreadPoolExecutor(max_workers=6)
+        jobs = [pool.submit(check_catalog, "slides"), pool.submit(check_interfaces)]
 
         interface = temporary / "interface-project"
         execute(root, sys.executable, scripts / "scaffold.py", interface, "--surface", "interface", "--title", "Release check")
@@ -239,6 +281,10 @@ def main() -> None:
             "--key", "thesis",
         )
         execute(root, sys.executable, scripts / "check_project.py", slides)
+        for job in jobs:
+            job.result()
+        pool.shutdown()
+        session.close()
 
     print("Done: archives are safe, and an unpacked Craft creates, composes and checks projects on its own")
 

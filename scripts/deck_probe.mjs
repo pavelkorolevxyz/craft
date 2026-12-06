@@ -1,7 +1,11 @@
 #!/usr/bin/env node
 // Walks every screen state of a Craft deck in Chromium over CDP.
 //
-//   node scripts/deck_probe.mjs path/to/index.html [--shots dir] [--passes a,b] [--quick] [--only key,key]
+//   node scripts/deck_probe.mjs path/to/index.html [--shots dir] [--passes a,b] [--quick] [--only key,key] [--offline]
+//
+// --offline fails every http and https request in the browser instead of
+// sending it. The network check still sees each request, so a test can
+// check delivery rules without the network.
 //
 // Passes: viewports, frames, light, phone, panel, motion, navigation, video,
 // print. All run by default; --quick drops motion and video. The source
@@ -56,9 +60,19 @@ const knownLayouts = Object.keys(guidance);
 const base = pathToFileURL(index).href;
 const html = await readFile(index, 'utf8');
 const webDelivery = /<html\b[^>]*data-craft-delivery="web"/.test(html);
-// A web deck may load from these hosts. craft.json lists them under
-// delivery.allowedHosts; an older registry without the key gets the defaults.
-const allowedHosts = new Set(registry.delivery?.allowedHosts || ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net', 'unpkg.com']);
+// A web deck may load from these hosts, and the package CDNs among them need
+// an exact version in the path. craft.json lists both under delivery, and
+// validate_reference() in check_project.py applies the same rule to the
+// source. An older registry without the key gets the defaults.
+const delivery = registry.delivery || {
+  allowedHosts: ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net', 'unpkg.com'],
+  pinnedHosts: ['cdn.jsdelivr.net', 'unpkg.com'],
+  versionPattern: String.raw`@v?\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?(?:/|$)`,
+};
+const allowedHosts = new Set(delivery.allowedHosts || []);
+const pinnedHosts = new Set(delivery.pinnedHosts || []);
+const pinnedVersion = new RegExp(delivery.versionPattern || '(?!)');
+const offline = args.includes('--offline');
 // Layouts with a registered fragment are built with compose.py. The others
 // come from the catalog examples.
 const fragmentLayouts = new Set(registry.surfaces.slides.fragments.map((fragment) => fragment.id));
@@ -560,6 +574,11 @@ try {
   const exceptions = [];
   await page.send('Network.enable');
   page.on('Network.requestWillBeSent', ({ request }) => requests.push(request.url));
+  if (offline) {
+    // Network.requestWillBeSent has already recorded the request by now.
+    page.on('Fetch.requestPaused', ({ requestId }) => page.send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' }).catch(() => {}));
+    await page.send('Fetch.enable', { patterns: [{ urlPattern: 'http://*' }, { urlPattern: 'https://*' }] });
+  }
   page.on('Runtime.exceptionThrown', ({ exceptionDetails }) => exceptions.push(exceptionDetails.exception?.description || exceptionDetails.text));
 
   // ---------- viewports: three widths at once, theme, accessibility ----------
@@ -973,10 +992,15 @@ try {
   });
 
   // ---------- network and errors ----------
+  // The same rule as validate_reference() in check_project.py: only https
+  // from an allowed host in a web deck, and a pinned host needs a version.
   for (const url of new Set(requests)) {
     if (!/^https?:/.test(url)) continue;
-    const host = new URL(url).hostname;
-    if (!webDelivery || !allowedHosts.has(host)) error('network', null, `the deck makes a network request: ${url}`);
+    const parsed = new URL(url);
+    if (!webDelivery || parsed.protocol !== 'https:' || !allowedHosts.has(parsed.hostname)) error('network', null, `the deck makes a network request: ${url}`);
+    else if (pinnedHosts.has(parsed.hostname) && !pinnedVersion.test(parsed.pathname)) {
+      error('network', null, `unpinned CDN request: ${url}. Name an exact version, for example https://unpkg.com/lodash@4.17.21/lodash.min.js`);
+    }
   }
   [...new Set(exceptions)].forEach((item) => error('javascript', null, `JavaScript error: ${item.split('\n')[0]}`));
   report.timings.total = Date.now() - started;
