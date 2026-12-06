@@ -49,6 +49,9 @@ SHOT_LABELS = {
     "slides-delivery-demo-cover": "Stage, phone and paper · cover",
 }
 
+# Every shot names its theme, so the render does not depend on the system color scheme.
+# Deck shots use static motion: the lanes on covers and dividers drift forever, and a
+# moving frame would differ between two runs.
 SHOTS = (
     Shot("interface-blank", "interface-starter", 1440, 900, "?theme=dark"),
     Shot("interface-bare", "interface-bare-light", 1440, 900, "?theme=light"),
@@ -62,17 +65,17 @@ SHOTS = (
     Shot("catalog-grid", "catalog-atoms-light", 1200, 1200, "?theme=light"),
     Shot("catalog-grid", "catalog-atoms-mobile", 390, 844, "?theme=dark"),
     Shot("catalog-grid", "catalog-organisms-dark", 900, 1200, "?theme=dark"),
-    Shot("slides-deck", "slides-starter", 1280, 720, "#1"),
-    Shot("slides-catalog", "slides-catalog-cover", 1280, 720, "#1"),
-    Shot("slides-catalog", "slides-catalog-content", 1280, 720, "#5"),
-    Shot("slides-catalog", "slides-catalog-code", 1280, 720, "?theme=dark#25"),
-    Shot("slides-catalog", "slides-catalog-parts", 1280, 720, "?theme=light#38"),
-    Shot("slides-catalog", "slides-catalog-recording", 390, 844, "#1"),
-    Shot("slides-catalog", "slides-catalog-grid", 1440, 900, "?view=grid#1"),
-    Shot("slides-case-study", "slides-case-study-cover", 1280, 720, "?theme=light#1"),
-    Shot("slides-case-study", "slides-case-study-grid", 1440, 900, "?theme=light&view=grid#1"),
-    Shot("slides-case-study", "slides-case-study-recording", 390, 844, "?theme=light#4"),
-    Shot("slides-delivery-demo", "slides-delivery-demo-cover", 1280, 720, "?theme=light#1"),
+    Shot("slides-deck", "slides-starter", 1280, 720, "?motion=static&theme=dark#1"),
+    Shot("slides-catalog", "slides-catalog-cover", 1280, 720, "?motion=static&theme=dark#1"),
+    Shot("slides-catalog", "slides-catalog-content", 1280, 720, "?motion=static&theme=dark#5"),
+    Shot("slides-catalog", "slides-catalog-code", 1280, 720, "?motion=static&theme=dark#25"),
+    Shot("slides-catalog", "slides-catalog-parts", 1280, 720, "?motion=static&theme=light#38"),
+    Shot("slides-catalog", "slides-catalog-recording", 390, 844, "?motion=static&theme=dark#1"),
+    Shot("slides-catalog", "slides-catalog-grid", 1440, 900, "?motion=static&theme=dark&view=grid#1"),
+    Shot("slides-case-study", "slides-case-study-cover", 1280, 720, "?motion=static&theme=light#1"),
+    Shot("slides-case-study", "slides-case-study-grid", 1440, 900, "?motion=static&theme=light&view=grid#1"),
+    Shot("slides-case-study", "slides-case-study-recording", 390, 844, "?motion=static&theme=light#4"),
+    Shot("slides-delivery-demo", "slides-delivery-demo-cover", 1280, 720, "?motion=static&theme=light#1"),
 )
 
 

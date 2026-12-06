@@ -322,7 +322,7 @@
   // The counter changes these inline styles while it runs and gives them
   // back when it ends. A box frozen at the old width would clip the final
   // text after a resize or a switch to full screen.
-  const counterStyles = ['white-space', 'display', 'inline-size', 'text-align', 'justify-self', 'contain'];
+  const counterStyles = ['white-space', 'display', 'inline-size', 'text-align', 'justify-self'];
 
   // Reads only: parse the number and measure the final text. Every counter
   // of a step is read before any of them is written, so the browser lays
@@ -424,13 +424,6 @@
           element.style.justifySelf = 'start';
         }
       }
-      // The text changes every frame inside a box of fixed width. Layout
-      // and style containment tell the browser that the change stays
-      // inside the box. Size containment would drop the height of the text
-      // and paint containment would clip glyph overhang, so both stay off.
-      // Chromium still lays out from the document root when the counter is
-      // a grid or flex item, as most metrics are, so the gain there is small.
-      element.style.contain = 'layout style';
     }
 
     const format = (value) => {

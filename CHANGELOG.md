@@ -19,6 +19,7 @@
 - Images in the catalogs and the `MEDIA` example load lazily from the markup. The late runtime fallback is gone.
 - New decks no longer ship highlight.js. The `code` fragment adds it, and `compose.py` puts dependency scripts before `deck.js`.
 - `code-source.js` is gone: no deck loaded it.
+- A step in a long deck updates only the page that closes and the page that opens, and video prewarming looks only at pages near the open one.
 
 ### Checks and tooling
 
@@ -33,6 +34,10 @@
 - `craft-complete.zip` includes `bundle.py`. Archives are byte-identical across operating systems, and CI checks the tag against `craft.json` and tests the archives before publishing.
 - `bundle.py` parses HTML. It keeps page links, `defer` and `type="module"`, drops fonts the page never uses, strips CSS comments, and stops with a clear message on a missing asset. A starter deck shrinks from 387 KB to 309 KB.
 - CI runs its browser stages as parallel jobs, and the visual comparison reuses that run's renders.
+- The deck probe applies the CDN pinning rule to the requests a deck makes at runtime, not only to its source.
+- The CSS audit counts a class as documented only where the docs write it as a class, not where the same word appears in prose.
+- `make test-release` takes about 7 s instead of 13 s: it shares one browser and runs the catalog checks in the background.
+- Every review shot names its theme and deck shots use static motion, so a render no longer depends on the system color scheme or on where the cover lanes have drifted. The visual comparison passes locally again.
 
 ## 1.1.1
 
