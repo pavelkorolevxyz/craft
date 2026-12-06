@@ -11,13 +11,12 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from lib import ROOT, node, run
+from lib import ROOT, VIEWPORTS, node, run
 
 PLACEHOLDER = re.compile(r"\{\{[A-Z][A-Z0-9_]*\}\}")
 CSS_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
 CSS_IMPORT = re.compile(r"@import\s+(?:url\(\s*)?[\"']?([^\"')\s;]+)", re.I)
 CSS_URL = re.compile(r"url\(\s*[\"']?([^\"')]+)[\"']?\s*\)", re.I)
-VIEWPORTS = ((1440, 900), (390, 844), (320, 720))
 WEB_DELIVERY = re.compile(r"<html\b[^>]*\bdata-craft-delivery=\"web\"")
 # Attributes only the Craft catalogs carry. In a project they mean a copied catalog.
 CATALOG_MARKUP = re.compile(r"\bdata-(?:catalog-example|component-doc|preview-code)\b")
@@ -356,7 +355,15 @@ def check_deck(index: Path, level: str = "full", shots: Path | None = None, only
         command += ["--shots", shots]
     if only:
         command += ["--only", only]
-    report = json.loads(run(*command).stdout)
+    # deck_probe.mjs prints the report in any case. It exits with 1 when the
+    # deck has errors and with 2 when the probe itself could not run.
+    try:
+        output = run(*command).stdout
+    except subprocess.CalledProcessError as failure:
+        output = failure.stdout if failure.returncode in (1, 2) else ""
+        if not output:
+            raise AssertionError(f"the deck probe did not run: {(failure.stderr or failure.stdout or '').strip()[-600:]}") from None
+    report = json.loads(output)
     for item in report["warnings"]:
         print(f"! {format_issue(item)}")
     if report["errors"]:
@@ -419,7 +426,9 @@ def run_checks(args: argparse.Namespace) -> None:
         print(line)
     else:
         check_browser(index, surface, full=args.full)
-        print("✓ Chromium: 1440, 390 and 320 px, theme, accessibility" + (" and PDF" if args.full else ""))
+        *rest, last = [str(width) for width, _ in VIEWPORTS]
+        widths = f"{', '.join(rest)} and {last}" if rest else last
+        print(f"✓ Chromium: {widths} px, theme, accessibility" + (" and PDF" if args.full else ""))
     if args.full:
         print(f"Done: Craft project is valid: {index}")
     else:

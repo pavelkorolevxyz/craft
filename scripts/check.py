@@ -731,8 +731,32 @@ def check_markdown_links() -> None:
 
 def check_javascript() -> None:
     paths = [path for path in [*ASSETS.rglob("*.js"), *(ROOT / "catalog").rglob("*.js"), *(ROOT / "scripts").glob("*.mjs"), *(ROOT / "tests").rglob("*.mjs")] if "vendor" not in path.parts]
-    for path in paths:
-        run(node(), "--check", path)
+    import json
+    import subprocess
+
+    # One Node process parses every file without running it. A .mjs file is a
+    # module. A .js file passes as a script or, like `node --check` detects
+    # it, as a module. A failure is rerun with `node --check` for the exact place.
+    parser = """
+const vm = require('node:vm');
+const { readFileSync } = require('node:fs');
+const failed = [];
+for (const file of process.argv.slice(1)) {
+  const code = readFileSync(file, 'utf8');
+  const asModule = () => new vm.SourceTextModule(code, { identifier: file });
+  try {
+    if (file.endsWith('.mjs')) asModule();
+    else { try { new vm.Script(code, { filename: file }); } catch { asModule(); } }
+  } catch {
+    failed.push(file);
+  }
+}
+process.stdout.write(JSON.stringify(failed));
+"""
+    result = run(node(), "--experimental-vm-modules", "--no-warnings", "-e", parser, *paths)
+    for path in json.loads(result.stdout):
+        detail = subprocess.run([node(), "--check", path], text=True, capture_output=True)
+        raise AssertionError(f"JavaScript syntax error in {Path(path).relative_to(ROOT)}:\n{(detail.stderr or detail.stdout).strip()}")
 
 
 def main() -> None:

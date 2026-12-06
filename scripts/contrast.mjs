@@ -11,18 +11,24 @@
 // CSS background colors cannot see.
 import { inflateSync } from 'node:zlib';
 
-const PAGE_COLOR = String.raw`
-  // Any CSS color, oklch and display-p3 included, read back as sRGB by
-  // painting one pixel.
+// page_check.mjs puts the same code in front of page_probe.js.
+export const PAGE_COLOR = String.raw`
+  // Any CSS color, oklch, color-mix and display-p3 included, read back as
+  // sRGB by painting one pixel. A page asks for the same few colors many
+  // times, so each value is painted once.
   const paint = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const paintedColors = new Map();
   const parseColor = (value) => {
     if (!value || value === 'transparent') return value === 'transparent' ? { r: 0, g: 0, b: 0, a: 0 } : null;
-    paint.clearRect(0, 0, 1, 1);
-    paint.fillStyle = '#000';
-    paint.fillStyle = value;
-    paint.fillRect(0, 0, 1, 1);
-    const [r, g, b, a] = paint.getImageData(0, 0, 1, 1).data;
-    return { r, g, b, a: a / 255 };
+    if (!paintedColors.has(value)) {
+      paint.clearRect(0, 0, 1, 1);
+      paint.fillStyle = '#000';
+      paint.fillStyle = value;
+      paint.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = paint.getImageData(0, 0, 1, 1).data;
+      paintedColors.set(value, { r, g, b, a: a / 255 });
+    }
+    return { ...paintedColors.get(value) };
   };`;
 
 export const PALETTE = String.raw`(() => {
@@ -193,23 +199,38 @@ export function decodePng(buffer) {
   const raw = inflateSync(Buffer.concat(chunks));
   const stride = width * channels;
   const pixels = Buffer.alloc(height * stride);
+  // One tight loop per filter type: a branch per byte made the decode
+  // cost as much as the screenshot itself.
+  const zero = new Uint8Array(stride);
   for (let y = 0; y < height; y += 1) {
     const filter = raw[y * (stride + 1)];
     const line = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
-    for (let x = 0; x < stride; x += 1) {
-      const left = x >= channels ? pixels[y * stride + x - channels] : 0;
-      const up = y > 0 ? pixels[(y - 1) * stride + x] : 0;
-      const corner = x >= channels && y > 0 ? pixels[(y - 1) * stride + x - channels] : 0;
-      let value = line[x];
-      if (filter === 1) value += left;
-      else if (filter === 2) value += up;
-      else if (filter === 3) value += (left + up) >> 1;
-      else if (filter === 4) {
-        const p = left + up - corner;
-        const [pa, pb, pc] = [Math.abs(p - left), Math.abs(p - up), Math.abs(p - corner)];
-        value += pa <= pb && pa <= pc ? left : pb <= pc ? up : corner;
+    const out = pixels.subarray(y * stride, (y + 1) * stride);
+    const up = y > 0 ? pixels.subarray((y - 1) * stride, y * stride) : zero;
+    if (filter === 0) {
+      out.set(line);
+    } else if (filter === 1) {
+      for (let x = 0; x < channels; x += 1) out[x] = line[x];
+      for (let x = channels; x < stride; x += 1) out[x] = line[x] + out[x - channels];
+    } else if (filter === 2) {
+      for (let x = 0; x < stride; x += 1) out[x] = line[x] + up[x];
+    } else if (filter === 3) {
+      for (let x = 0; x < channels; x += 1) out[x] = line[x] + (up[x] >> 1);
+      for (let x = channels; x < stride; x += 1) out[x] = line[x] + ((out[x - channels] + up[x]) >> 1);
+    } else if (filter === 4) {
+      for (let x = 0; x < channels; x += 1) out[x] = line[x] + up[x];
+      for (let x = channels; x < stride; x += 1) {
+        const left = out[x - channels];
+        const above = up[x];
+        const corner = up[x - channels];
+        const p = left + above - corner;
+        const pa = Math.abs(p - left);
+        const pb = Math.abs(p - above);
+        const pc = Math.abs(p - corner);
+        out[x] = line[x] + (pa <= pb && pa <= pc ? left : pb <= pc ? above : corner);
       }
-      pixels[y * stride + x] = value & 255;
+    } else {
+      throw Error(`unsupported PNG filter ${filter}`);
     }
   }
   return { width, height, channels, pixels };

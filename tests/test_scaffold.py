@@ -346,7 +346,7 @@ def test_deck_keeps_no_break_space(root: Path) -> None:
     html = index.read_text(encoding="utf-8")
     html = html.replace('<h1 class="type-hero">', '<h1 class="type-hero">Path to&nbsp;result ', 1)
     index.write_text(html.replace("</body>", "<script>addEventListener('load',()=>setTimeout(()=>{document.title='ready'},300))</script></body>", 1), encoding="utf-8")
-    dom = BrowserSession.shared().dump(index.as_uri(), 1280, 720, "ready")
+    dom = BrowserSession.shared().dump(index.as_uri(), 1280, 720, re.search(r"<title>([^<]*)</title>", html).group(1))
     words = re.findall(r'<span class="word"><span>([^<]*)</span></span>', dom)
     assert {"to&nbsp;result", "to\u00a0result"} & set(words), f"deck.js split a no-break space between words: {words[:6]}"
 

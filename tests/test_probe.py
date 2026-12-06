@@ -19,7 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-from lib import ROOT, node, scaffold
+from lib import ROOT, BrowserSession, node, scaffold
 
 PROBE = ROOT / "scripts/deck_probe.mjs"
 CHECK_PROJECT = ROOT / "scripts/check_project.py"
@@ -92,6 +92,8 @@ GOOD = "\n".join([
     BENTO, DEMO,
     LIST, METRIC, FLOW,
     VIDEO.format(key="demo", attrs='loop data-playback-rate="1.5"'),
+    # A slow clip moves a quarter as far in the same time and still plays.
+    VIDEO.format(key="slow", attrs='loop data-playback-rate="0.25"'),
     VIDEO.format(key="scene-a", attrs='loop data-media="scene" data-scene="bg"'),
     VIDEO.format(key="scene-b", attrs='loop data-media="scene" data-scene="bg"'),
     END.format(qr=QR or ""),
@@ -220,8 +222,11 @@ def probe(index: Path, passes: str | None = None) -> dict:
     if passes is not None:
         command += ["--passes", passes]
     result = subprocess.run(command, cwd=ROOT, text=True, capture_output=True, timeout=600)
-    assert result.returncode == 0, result.stderr
-    return json.loads(result.stdout)
+    assert result.returncode in (0, 1), f"the probe crashed with {result.returncode}: {result.stderr}{result.stdout[-600:]}"
+    report = json.loads(result.stdout)
+    # The exit status tells a caller whether the deck failed without reading the report.
+    assert result.returncode == (1 if report["errors"] else 0), f"exit status {result.returncode} with {len(report['errors'])} errors"
+    return report
 
 
 def run_case(root: Path, case: tuple[str, str, str, str, str | None]) -> str:
@@ -245,11 +250,48 @@ def run_case(root: Path, case: tuple[str, str, str, str, str | None]) -> str:
     return name
 
 
+# Interface text colors that the old rgb()-only parser skipped, so a 1:1
+# contrast passed. Each case: CSS for the text and its backdrop, and whether
+# the page check must report low contrast.
+COLOR_CASES = [
+    ("oklch text on a close oklch backdrop", "body { background: oklch(0.32 0.02 250); } p { color: oklch(0.36 0.02 250); }", True),
+    ("color-mix text that fades into the page", "body { background: oklch(0.95 0 0); } p { color: color-mix(in oklch, oklch(0.2 0 0) 8%, oklch(0.95 0 0)); }", True),
+    ("oklch backdrop under a solid gradient", "p { color: oklch(0.5 0.1 30); background: linear-gradient(oklch(0.52 0.1 30), oklch(0.52 0.1 30)); }", True),
+    ("readable oklch text", "body { background: oklch(0.2 0 0); } p { color: oklch(0.97 0 0); }", False),
+]
+
+
+def check_interface_colors(root: Path) -> None:
+    pages = []
+    for name, css, _ in COLOR_CASES:
+        project = root / name.replace(" ", "-")
+        project.mkdir()
+        index = project / "index.html"
+        index.write_text(
+            '<!doctype html><html lang="en" data-theme="dark"><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
+            f"<title>Colors</title><style>body {{ margin: 0; font: 16px sans-serif; }} {css}</style>"
+            '<main data-craft-layout="interface"><h1 style="color: inherit">Colors</h1><p>Body text in a modern color syntax</p></main></html>',
+            encoding="utf-8",
+        )
+        pages.append(index)
+    result = subprocess.run([node(), str(ROOT / "scripts/page_check.mjs"), *map(str, pages)], cwd=ROOT, text=True, capture_output=True, timeout=300)
+    assert result.returncode == 0, result.stderr
+    for (name, _, low), checked in zip(COLOR_CASES, json.loads(result.stdout)):
+        found = [item for viewport in checked["viewports"] for item in viewport["contrast"] if "Body text" in item]
+        assert bool(found) == low, f"{name}: expected {'low' if low else 'enough'} contrast, the page check reported {found or 'nothing'}"
+        print(f"✓ {name}")
+
+
 def main() -> None:
     if not QR:
         print("! qrencode not found: checking the good deck without a QR")
+    # One Chromium for the whole run. The session sets CRAFT_CDP_ENDPOINT, so
+    # every deck_probe.mjs and page_check.mjs below opens a fresh browser
+    # context in it instead of starting a browser of its own.
+    session = BrowserSession.shared()
     with tempfile.TemporaryDirectory(prefix="craft-probe-") as directory:
         root = Path(directory)
+        check_interface_colors(root)
         for name, slides, css, expected in STATIC_CASES:
             index = build(root, name, slides, css)
             result = subprocess.run([sys.executable, str(CHECK_PROJECT), str(index.parent), "--static-only"], cwd=ROOT, text=True, capture_output=True)
@@ -263,19 +305,28 @@ def main() -> None:
         # after-count joins the counter's click and stays hidden until the count ends.
         note = METRIC.replace('</div>\n  </div>', '</div>\n    <p class="type-note frag" data-frag="after-count">Note</p>\n  </div>', 1).replace('data-count>', 'data-count data-count-duration="1500">', 1)
         index = build(root, "after count", METRIC.replace('data-key="numbers"', 'data-key="lead"') + note)
+        # The note must stay hidden while the 1500 ms counter runs and show once it ends.
         script = """
-import { launch, sleep } from '%s';
+import { launch } from '%s';
 const page = await launch();
-await page.navigate(process.argv[1] + '?motion=show#4', "document.readyState === 'complete' && Boolean(window.craftDeck)");
-await page.evaluate('craftDeck.go(5)');
-const state = () => page.evaluate("getComputedStyle(document.querySelector('.slide[data-active] [data-frag=after-count]')).visibility");
-const early = await state(); await sleep(1700); const late = await state();
-console.log(JSON.stringify({ early, late, total: await page.evaluate('craftDeck.total') }));
-process.exit(0);
+try {
+  await page.navigate(process.argv[1] + '?motion=show#4', "document.readyState === 'complete' && Boolean(window.craftDeck)");
+  const seen = await page.evaluate(`(async () => {
+    const note = () => getComputedStyle(document.querySelector('.slide[data-active] [data-frag=after-count]')).visibility;
+    craftDeck.go(5);
+    const started = performance.now();
+    const early = note();
+    while (note() !== 'visible' && performance.now() - started < 5000) await new Promise((resolve) => setTimeout(resolve, 10));
+    return { early, late: note(), waited: Math.round(performance.now() - started), total: craftDeck.total };
+  })()`);
+  console.log(JSON.stringify(seen));
+} finally {
+  await page.close();
+}
 """ % (ROOT / "scripts/cdp.mjs").as_uri()
         result = subprocess.run([node(), "--input-type=module", "-e", script, index.as_uri()], cwd=ROOT, text=True, capture_output=True, timeout=120)
         seen = json.loads(result.stdout or "{}")
-        assert seen.get("early") == "hidden" and seen.get("late") == "visible", f"after-count did not wait for the counter: {seen} {result.stderr}"
+        assert seen.get("early") == "hidden" and seen.get("late") == "visible" and seen.get("waited", 0) >= 1000, f"after-count did not wait for the counter: {seen} {result.stderr}"
         mapped = subprocess.run([sys.executable, str(ROOT / "scripts/deck_map.py"), str(index.parent), "--json"], text=True, capture_output=True)
         assert len(json.loads(mapped.stdout)) == seen["total"] == 5, f"deck_map and deck.js disagree on after-count: {mapped.stdout} {seen}"
         print("✓ after-count waits for the counter")
@@ -285,13 +336,14 @@ process.exit(0);
         assert scoped.returncode == 0 and not json.loads(scoped.stdout)["errors"], f"--only walked other slides: {scoped.stdout}{scoped.stderr}"
         assert probe(index, "frames")["errors"], "the clipped statement was not caught without --only"
         named = subprocess.run([node(), str(PROBE), str(index), "--passes", "frames", "--only", "clip"], cwd=ROOT, text=True, capture_output=True, timeout=600)
-        assert any("text clipped" in item["message"] for item in json.loads(named.stdout)["errors"]), f"--only skipped the named slide: {named.stdout}{named.stderr}"
+        assert named.returncode == 1 and any("text clipped" in item["message"] for item in json.loads(named.stdout)["errors"]), f"--only skipped the named slide: {named.stdout}{named.stderr}"
         empty = subprocess.run([node(), str(PROBE), str(index), "--passes", "frames", "--only", ""], cwd=ROOT, text=True, capture_output=True, timeout=600)
         assert empty.returncode != 0 or "--only needs slide keys" in empty.stdout, "an empty --only walked nothing and passed"
         print("✓ --only walks only the named slides")
         with ThreadPoolExecutor(max_workers=4) as pool:
             for name in pool.map(lambda case: run_case(root, case), CASES):
                 print(f"✓ {name}")
+    session.close()
     print("Done: the state check catches past breakages and passes the good deck")
 
 

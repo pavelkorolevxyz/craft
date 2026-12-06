@@ -7,6 +7,7 @@ import argparse
 import html
 import shutil
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -123,15 +124,20 @@ def main() -> None:
             "slides-case-study": ROOT / "catalog/slides/case-study.html",
             "slides-delivery-demo": ROOT / "catalog/slides/delivery-demo.html",
         }
-        rendered: list[tuple[Shot, Path]] = []
-        for shot in SHOTS:
+        # The session renders up to four pages at once, each in a fresh
+        # browser context, so the order of the shots does not matter.
+        def render(shot: Shot) -> tuple[Shot, Path]:
             target = output / f"{shot.name}.png"
             screenshot(sources[shot.project], target, shot.width, shot.height, shot.suffix)
-            rendered.append((shot, target))
-            print(f"✓ {target.relative_to(output.parent)}")
+            return shot, target
 
         pdf = output / "slides.pdf"
-        BrowserSession.shared().pdf(sources["slides-catalog"].as_uri(), pdf, 1280, 720)
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            printed = pool.submit(BrowserSession.shared().pdf, sources["slides-catalog"].as_uri(), pdf, 1280, 720)
+            rendered = list(pool.map(render, SHOTS))
+            printed.result()
+        for _, target in rendered:
+            print(f"✓ {target.relative_to(output.parent)}")
         assert pdf.stat().st_size > 30_000
         write_gallery(output, rendered)
 
