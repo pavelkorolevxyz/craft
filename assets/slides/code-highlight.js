@@ -45,7 +45,11 @@
     );
 
     const source = code.textContent.replace(/^\n|\n$/g, '');
-    const lines = source.split('\n');
+    // Leading tabs become spaces at tab-size 4: the theme's hanging indent
+    // for wrapped lines would shift the tab stops.
+    const lines = source.split('\n').map((line) => line.replace(/^[ \t]+/, (lead) => ' '.repeat(
+      [...lead].reduce((column, char) => (char === '\t' ? column + 4 - (column % 4) : column + 1), 0),
+    )));
 
     code.innerHTML = lines.map((line, index) => {
       let html;
@@ -62,7 +66,10 @@
 
       const number = index + 1;
       const highlighted = markedLines.has(number) ? ' is-highlighted' : '';
-      return `<span class="code-line${highlighted}" data-line="${number}">${html || ' '}</span>`;
+      // A wrapped line continues under its own indent, so the theme needs its width.
+      const indent = line.match(/^ */)[0].length;
+      const style = indent ? ` style="--indent:${indent}ch"` : '';
+      return `<span class="code-line${highlighted}" data-line="${number}"${style}>${html || ' '}</span>`;
     }).join('');
 
     if (pre.classList.contains('code-run')) markRun(pre, code, lines);

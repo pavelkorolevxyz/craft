@@ -2011,6 +2011,7 @@
     "--chars",
     "--order",
     "--run-delay",
+    "--indent",
     "--scroll-duration",
     "--span",
     "--wipe",

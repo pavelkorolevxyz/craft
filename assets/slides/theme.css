@@ -402,13 +402,20 @@
   tab-size: 4;
 }
 .code code { display: block; font: inherit; }
+/* A long line wraps instead of running off the slide. The rest of the line
+   continues 2ch deeper than the line's own indent, which code-highlight.js
+   passes as --indent. A typed command keeps one line. */
 .code-line {
+  --hang: calc(var(--indent, 0ch) + 2ch);
   position: relative;
   display: block;
   min-height: 1.65em;
-  padding: 0;
-  white-space: pre;
+  padding: 0 0 0 var(--hang);
+  text-indent: calc(-1 * var(--hang));
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
+.code-run .code-line { padding: 0; text-indent: 0; white-space: pre; }
 .code:has(.code-line.is-highlighted) .code-line:not(.is-highlighted) {
   opacity: .18;
 }
