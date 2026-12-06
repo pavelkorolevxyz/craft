@@ -1,5 +1,44 @@
 # Changelog
 
+## 1.1.0
+
+### Skill
+
+- `scaffold.py --lang ru` writes Russian labels for the deck controls and the theme toggle. They come from `assets/shared/locales/ru.json`, so a Russian deck no longer ships with English buttons.
+- The slide reading route is split. `slides-talk` covers how a talk is built, and the new `slides-data` route adds charts, motion, media and code. `slides-talk` had grown to 31,998 of its 32,000 characters.
+- `references/slides/motion.md` gives curves and timings for motion a deck adds in its own CSS: lines, paths and shapes drawn on a step. Adapted from the Stageshow skill by Benji Taylor (MIT).
+- The shell reference says where a document's `h1` goes. The notice reference lists its four modifiers. An interface gets one accent fill per screen. Russian material uses Russian headings, labels and tags.
+
+### Tokens
+
+- The accent fill is darker: `#b02b37` instead of `#c5303d`. Quiet white text on it goes from 3.86:1 to 4.5:1, and plain white from 5.43:1 to 6.47:1. Hover fills move by the same amount.
+
+### Slides
+
+- `.flow-branch` splits a flow step into two parallel nodes that join at the next step. The catalog has a "Fork and join" example.
+- A long code line wraps instead of running off the slide. The rest of the line continues 2ch deeper than the line's own indent. A `.code-run` keeps each command on one line.
+- The pointer hides after 2.5 s without movement and comes back on the next move. The grid and strip overviews keep it.
+- `data-frag="after-count"` shows a note once the counters on the slide have stopped.
+- Images on screenshot, figure and photo slides appear at their final size, without the zoom.
+- On slides wider than 1600 px, diagram lines stay one whole pixel and match the box borders.
+- A no-break space in a heading no longer splits a line, so short Russian words stay with the next word.
+
+### Interface
+
+- A code block inside `.prose` no longer draws a second frame.
+
+### Checks and tooling
+
+- `check_project.py --only key1,key2` walks only those slides. On a 75-page deck, two slides take about 3 s instead of 24.
+- A deck with `data-target="desktop"` on `.deck` is checked at 1440 px only, without the phone pass.
+- Contrast checks: theme role pairs in both themes, text on panels, and every text line against the frame behind it, so text over pictures and gradients is covered. Below 4.5:1 (3:1 for large text) fails.
+- The overlap check now covers the whole page, not only the first screen. A lower heading larger than the `h1` fails.
+- The static check fails on catalog markup copied into a project and on Craft modifiers no stylesheet defines, such as `notice--warning`.
+- `bundle.py` inlines local `img src` and stops on a local `srcset` or `poster` instead of writing a broken picture.
+- `release.py` trusts the written PDF over Chromium's exit code, which is non-zero on macOS teardown.
+
+Ivan Lutsenko contributed the reading route split, the pointer, the motion rules, `.flow-branch`, `data-target` and the first version of code wrapping.
+
 ## 1.0.0
 
 The first release.
