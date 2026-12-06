@@ -1334,7 +1334,7 @@
             "a video has a poster and preload=\"none\""
           ],
           "slots": {
-            "MEDIA": "<img class=\"media-cover\">, <video class=\"media-cover\" preload=\"none\" poster loop> or a .shot--scroll pair, plus an optional <figcaption>",
+            "MEDIA": "<img class=\"media-cover\" loading=\"lazy\" decoding=\"async\">, <video class=\"media-cover\" preload=\"none\" poster loop> or a .shot--scroll pair, plus an optional <figcaption>",
             "SLIDE_TITLE": "What the audience is looking at"
           },
           "reveal": {

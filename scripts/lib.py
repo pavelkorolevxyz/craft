@@ -9,6 +9,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 from pathlib import Path
 
@@ -158,6 +159,20 @@ def scaffold_matrix(root: Path) -> dict[str, Path]:
             scaffold(target, surface, template)
             outputs[key] = target
     return outputs
+
+
+def chromium_env() -> dict[str, str]:
+    """Environment for a direct Chromium launch.
+
+    Chromium puts its singleton Unix socket under TMPDIR, and a socket path has a
+    limit of about 104 bytes. With a long TMPDIR it aborts at start, so it gets /tmp.
+    shortTempBase() in cdp.mjs makes the same choice.
+    """
+    env = os.environ.copy()
+    base = tempfile.gettempdir()
+    if os.name != "nt" and len(base) > 40 and Path("/tmp").is_dir():
+        env["TMPDIR"] = "/tmp"
+    return env
 
 
 def chromium_args(width: int, height: int) -> list[str]:

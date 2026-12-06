@@ -38,6 +38,11 @@ RUNTIME_SCRIPTS = (
 )
 
 
+# Browser tests write a short-lived copy of a catalog page next to it, so its
+# relative links resolve. A build that runs at the same time must not pick it up.
+TEMP_PREFIXES = ("__probe-",)
+
+
 def files_under(*roots: str) -> list[Path]:
     files: set[Path] = set()
     for value in roots:
@@ -48,6 +53,7 @@ def files_under(*roots: str) -> list[Path]:
             files.update(
                 item for item in path.rglob("*")
                 if item.is_file() and "__pycache__" not in item.parts and item.suffix not in {".pyc", ".pyo"}
+                and not item.name.startswith(TEMP_PREFIXES)
             )
         else:
             raise FileNotFoundError(value)

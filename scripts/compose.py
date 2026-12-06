@@ -36,8 +36,8 @@ CATALOG_PAGE = "catalog/slides/index.html"
 def fill_placeholders(template: str, values: dict[str, str]) -> str:
     """Fills every placeholder in one pass over the template.
 
-    A value is never scanned again, so a title that contains {{LIST_ITEMS}}
-    stays that literal text instead of pulling in another slot's markup."""
+    A value is never scanned again, so a title that names another slot in double
+    braces stays that literal text instead of pulling in another slot's markup."""
     return PLACEHOLDER.sub(lambda match: values.get(match.group(1), match.group(0)), template)
 
 
@@ -92,7 +92,7 @@ def validate_value(name: str, kind, value: str) -> str:
             raise ComposeError(f"{name}: expected a finite number")
     if kind == "token" and not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", value):
         raise ComposeError(f"{name}: expected one safe name")
-    # Braces become entities: the page shows {{X}}, and the project check does not see an unfilled slot.
+    # Braces become entities: the page shows them as typed, and the project check does not see an unfilled slot.
     return html_module.escape(value, quote=True).replace("{", "&#123;").replace("}", "&#125;")
 
 
@@ -133,7 +133,14 @@ def ensure_dependencies(document: str, project: Path, dependencies: list[str], c
             shutil.copy2(source, target)
         escaped = re.escape(relative)
         if target.suffix == ".js" and not re.search(rf'<script\b[^>]*src=["\'](?:\./)?{escaped}["\']', document):
-            document = document.replace("</body>", f'<script src="{relative}"></script>\n</body>')
+            # Dependencies run before deck.js. Highlighting then happens once on the
+            # source slides, before deck.js copies each slide for its reveal steps.
+            tag = f'<script src="{relative}"></script>\n'
+            runtime = re.search(r'<script\b[^>]*src=["\'](?:\./)?deck\.js(?:\?[^"\']*)?["\'][^>]*>', document)
+            if runtime:
+                document = document[:runtime.start()] + tag + document[runtime.start():]
+            else:
+                document = document.replace("</body>", tag + "</body>")
         if target.suffix == ".css" and not re.search(rf'<link\b[^>]*href=["\'](?:\./)?{escaped}["\']', document):
             document = document.replace("</head>", f'<link rel="stylesheet" href="{relative}">\n</head>')
     return document

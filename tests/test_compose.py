@@ -17,6 +17,11 @@ COMPOSE = ROOT / "scripts/compose.py"
 CHECK_PROJECT = ROOT / "scripts/check_project.py"
 
 
+
+def slot(name: str) -> str:
+    """A placeholder written as a value. Built here so the source check does not read it as a template slot."""
+    return "{" * 2 + name + "}" * 2
+
 def command(project: Path, *args: str, success: bool = True) -> subprocess.CompletedProcess[str]:
     result = subprocess.run([sys.executable, str(COMPOSE), str(project), *args], cwd=ROOT, text=True, capture_output=True)
     if success:
@@ -157,7 +162,7 @@ def test_slides(root: Path) -> None:
     numeric = command(project, *items, "--key", "12", success=False)
     assert "page number" in numeric.stderr, numeric.stderr
     # Values are filled in one pass: a slot name inside a value stays text.
-    nested = command(project, "--fragment", "list", "--set", "SLIDE_TITLE=See {{LIST_ITEMS}}", "--set", "LIST_STYLE=bullets",
+    nested = command(project, "--fragment", "list", "--set", "SLIDE_TITLE=See " + slot("LIST_ITEMS"), "--set", "LIST_STYLE=bullets",
                      "--html", 'LIST_ITEMS=<li data-n="01">Raw</li>', "--key", "nested", "--dry-run")
     assert nested.stdout.count("<li") == 1 and "See &#123;&#123;LIST_ITEMS&#125;&#125;" in nested.stdout, nested.stdout
     command(project, *items, "--key", "structure")
@@ -194,6 +199,8 @@ def test_slides(root: Path) -> None:
               "--set", "CODE=print(1)", "--set", "FINDING=Takeaway"]
     command(project, "--fragment", "code", *values, "--key", "code")
     assert not (project / "highlight.min.js").exists(), "highlighting was copied to the project root"
+    page = index.read_text(encoding="utf-8")
+    assert page.index("code-highlight.js") < page.index('src="deck.js'), "code scripts must run before deck.js copies the slides"
     assert index.read_text(encoding="utf-8").count("highlight.min.js") == 1
 
     # An optional note left out leaves no empty element. A statement has no note at all.
@@ -223,7 +230,7 @@ def test_cover(root: Path) -> None:
 
     # A title that names another slot stays text: the h1 does not become the byline.
     slotted = root / "cover-slot"
-    run(sys.executable, ROOT / "scripts/scaffold.py", slotted, "--surface", "slides", "--title", "{{BYLINE}}", "--author", "Pavel Korolev")
+    run(sys.executable, ROOT / "scripts/scaffold.py", slotted, "--surface", "slides", "--title", slot("BYLINE"), "--author", "Pavel Korolev")
     html = (slotted / "index.html").read_text(encoding="utf-8")
     assert '<h1 class="type-hero">&#123;&#123;BYLINE&#125;&#125;</h1>' in html and html.count("Pavel Korolev") == 1, html
     run(sys.executable, CHECK_PROJECT, slotted, "--static-only")

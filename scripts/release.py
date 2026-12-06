@@ -267,8 +267,8 @@ def build(args: argparse.Namespace) -> Path:
 
     if args.pdf:
         pdf = stage / f"{name}.pdf"
-        from lib import chromium_args
-        result = subprocess.run([*chromium_args(1280, 720), f"--print-to-pdf={pdf}", (stage / "index.html").as_uri() + "?reveal=steps&motion=static"], capture_output=True, text=True)
+        from lib import chromium_args, chromium_env
+        result = subprocess.run([*chromium_args(1280, 720), f"--print-to-pdf={pdf}", (stage / "index.html").as_uri() + "?reveal=steps&motion=static"], capture_output=True, text=True, env=chromium_env())
         # Chrome on macOS may exit non-zero on teardown after the PDF is
         # already written, so the file decides, not the exit code.
         if not pdf.is_file() or pdf.stat().st_size == 0:

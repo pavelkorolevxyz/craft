@@ -18,11 +18,10 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 import check_project as check_project_module
-from lib import MANIFEST, ROOT, BrowserSession, run, scaffold, scaffold_matrix
+from lib import MANIFEST, ROOT, VIEWPORTS, BrowserSession, run, scaffold, scaffold_matrix
 
 CATALOG = ROOT / "catalog"
 CHECK_PROJECT = ROOT / "scripts/check_project.py"
-VIEWPORTS = ((1440, 900), (390, 844), (320, 720))
 
 
 class LocalAssetParser(HTMLParser):

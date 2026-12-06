@@ -17,7 +17,7 @@ from pathlib import Path, PurePosixPath
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-from lib import ROOT, chromium_args
+from lib import ROOT, chromium_args, chromium_env
 
 FORBIDDEN_PARTS = {"tests", "docs", "examples", "output", "artifacts"}
 # Written out here instead of imported from build.py, so a command that the
@@ -40,7 +40,7 @@ def execute(root: Path, *arguments: str | Path) -> subprocess.CompletedProcess[s
     result = subprocess.run(
         [str(argument) for argument in arguments],
         cwd=root,
-        env=os.environ.copy(),
+        env=chromium_env(),
         text=True,
         capture_output=True,
     )
@@ -94,7 +94,7 @@ def check_bundle(bundler: Path, project: Path, root: Path) -> None:
     (single / "index.html").write_text(text, encoding="utf-8")
     execute(root, sys.executable, bundler.parent / "check_project.py", single, "--static-only")
 
-    index.write_text(original.replace("</main>", "<p>Привет</p></main>"), encoding="utf-8")
+    index.write_text(original.replace("</main>", "<p>\u041f\u0440\u0438\u0432\u0435\u0442</p></main>"), encoding="utf-8")
     assert run_bundle(bundler, project).returncode == 0
     assert (project / "index.single.html").read_text(encoding="utf-8").count("@font-face") == 4, "Cyrillic fonts were dropped from a page with Cyrillic text"
 
