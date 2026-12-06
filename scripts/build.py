@@ -12,6 +12,13 @@ from pathlib import Path
 from lib import MANIFEST, ROOT, sha256
 
 DIST = ROOT / "dist"
+# build.py writes this file into its output, so a later --clean knows the
+# folder is its own and may be replaced.
+BUILD_MARKER = ".craft-build"
+# Sources at the top of the repository. An output never replaces them.
+SOURCES = ("assets", "catalog", "references", "scripts", "site", "tests", ".git", ".github", ".claude")
+# Names an older build.py left without a marker.
+BUILD_OUTPUTS = {"craft-interface.zip", "craft-slides.zip", "craft-complete.zip", "manifest.json", "SHA256SUMS"}
 FORBIDDEN_RELEASE_PARTS = {"tests", "docs", "examples", "output", "artifacts"}
 RUNTIME_SCRIPTS = (
     "scripts/lib.py",
@@ -27,6 +34,7 @@ RUNTIME_SCRIPTS = (
     "scripts/qr.py",
     "scripts/deck_map.py",
     "scripts/release.py",
+    "scripts/bundle.py",
 )
 
 
@@ -54,12 +62,44 @@ def validate_release_files(package: str, files: list[Path]) -> None:
     assert any("fragments" in source.parts for source in files), f"{package}: release has no shared fragments"
 
 
+def check_output(target: Path) -> None:
+    """Stops when target is the checkout, a source folder, or holds either."""
+    target = target.resolve()
+    protected = [ROOT] + [ROOT / name for name in SOURCES]
+    for path in protected:
+        if target == path or target in path.parents:
+            raise SystemExit(f"refusing to write into {target}: it is or contains {path}")
+        if path != ROOT and path in target.parents:
+            raise SystemExit(f"refusing to write into {target}: it is inside the source {path}")
+
+
+def replace_output(target: Path, marker: str, known: set[str] = frozenset()) -> None:
+    """Empties target for a fresh build, and only when an earlier run of the tool made it.
+
+    A non-empty folder must hold the marker file, or only the names in known
+    that an older version of the tool wrote without a marker.
+    """
+    check_output(target)
+    if target.exists():
+        if not target.is_dir():
+            raise SystemExit(f"output is not a folder: {target}")
+        names = {path.name for path in target.iterdir()}
+        if names and marker not in names and not (names <= known and all((target / name).is_file() for name in names)):
+            raise SystemExit(f"refusing to replace {target}: it is not empty and has no {marker} file from an earlier build. Remove it by hand or pick another folder")
+        shutil.rmtree(target)
+    target.mkdir(parents=True)
+    (target / marker).write_text("Written by Craft. The folder is replaced on the next build.\n", encoding="utf-8")
+
+
 def write_archive(target: Path, package: str, files: list[Path]) -> None:
     with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
         for source in files:
             relative = source.relative_to(ROOT).as_posix()
             info = zipfile.ZipInfo(f"{package}/{relative}", date_time=(1980, 1, 1, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
+            # Unix as the creating system with fixed modes, so the archive is
+            # byte for byte the same on every operating system.
+            info.create_system = 3
             info.external_attr = (0o755 if source.suffix == ".py" else 0o644) << 16
             archive.writestr(info, source.read_bytes())
 
@@ -70,9 +110,15 @@ def main() -> None:
     parser.add_argument("--clean", action="store_true")
     args = parser.parse_args()
     output = args.output.expanduser().resolve()
-    if args.clean and output.exists():
-        shutil.rmtree(output)
-    output.mkdir(parents=True, exist_ok=True)
+    if args.clean:
+        replace_output(output, BUILD_MARKER, BUILD_OUTPUTS)
+    else:
+        check_output(output)
+        fresh = not output.exists() or not any(output.iterdir())
+        output.mkdir(parents=True, exist_ok=True)
+        if fresh:
+            # Only a folder the build starts from empty becomes its own.
+            (output / BUILD_MARKER).touch()
 
     common = ["LICENSE", "assets/shared", "references/identity.md", "references/surfaces.md"]
     packages = {
@@ -94,6 +140,7 @@ def main() -> None:
         "packages": {},
     }
     package_data: dict[str, object] = release["packages"]  # type: ignore[assignment]
+    built: list[Path] = []
     for name, files in packages.items():
         validate_release_files(name, files)
         if name == "craft-complete":
@@ -101,6 +148,7 @@ def main() -> None:
             assert packaged_scripts == set(RUNTIME_SCRIPTS), "craft-complete: wrong set of runtime commands"
         archive = output / f"{name}.zip"
         write_archive(archive, name, files)
+        built.append(archive)
         package_data[name] = {
             "file": archive.name,
             "bytes": archive.stat().st_size,
@@ -113,7 +161,7 @@ def main() -> None:
     manifest.write_text(json.dumps(release, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     checksums = output / "SHA256SUMS"
     checksums.write_text(
-        "".join(f"{sha256(path)}  {path.name}\n" for path in sorted(output.glob("*.zip"))),
+        "".join(f"{sha256(path)}  {path.name}\n" for path in sorted(built)),
         encoding="utf-8",
     )
     print(f"Done: release built in {output}")

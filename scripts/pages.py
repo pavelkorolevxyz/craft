@@ -10,11 +10,16 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from build import replace_output
+
 ROOT = Path(__file__).resolve().parent.parent
 IMAGES = ("interface-catalog-dark.png", "slides-catalog-grid.png", "interface-showcase-dark.png",
           "slides-case-study-cover.png", "slides-delivery-demo-cover.png")
 # Sample cards show the shots at about 300 px, so 720 px covers a 2x screen.
 PREVIEW_WIDTH = 720
+# pages.py writes this file into the site, so the next run knows it may replace the folder.
+PAGES_MARKER = ".craft-pages"
+PAGES_OUTPUTS = {"assets", "catalog", "images", "index.html", ".nojekyll"}
 
 
 def preview(source: Path, target: Path) -> None:
@@ -26,21 +31,24 @@ def preview(source: Path, target: Path) -> None:
 
 
 def build(target: Path, repository: str) -> None:
-    if target.exists():
-        shutil.rmtree(target)
-    target.mkdir(parents=True)
+    replace_output(target, PAGES_MARKER)
     for name in ("assets", "catalog"):
         shutil.copytree(ROOT / name, target / name)
     (target / "images").mkdir()
     for name in IMAGES:
         preview(ROOT / "tests/visual/baseline" / name, target / "images" / Path(name).with_suffix(".webp").name)
 
-    # The home page lives in site/ and links to ../assets. On the site it sits at the root.
-    home = (ROOT / "site/index.html").read_text(encoding="utf-8").replace('"../assets/', '"assets/')
+    # The home page lives in site/ and links to ../assets and ../catalog, so it
+    # works when opened from the repo. On the site it sits at the root.
+    home = (ROOT / "site/index.html").read_text(encoding="utf-8")
+    home = home.replace('"../assets/', '"assets/').replace('"../catalog/', '"catalog/')
     # The source page shows the baseline screenshots, so it works when opened from the repo.
     # On the site they are the WebP previews built above.
     home = re.sub(r'"\.\./tests/visual/baseline/([\w-]+)\.png"', r'"images/\1.webp"', home)
     home = home.replace("https://github.com/OWNER/REPO", repository).replace("OWNER/REPO", repository.removeprefix("https://github.com/"))
+    if '"../' in home:
+        line = home[:home.index('"../')].count("\n") + 1
+        raise SystemExit(f"site/index.html line {line} links outside the site: add a rewrite to pages.py")
     (target / "index.html").write_text(home, encoding="utf-8")
 
     # References and the README stay off the site. Links to them point to the repository.

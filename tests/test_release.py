@@ -7,6 +7,8 @@ import argparse
 import hashlib
 import json
 import os
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -18,9 +20,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from lib import ROOT, chromium_args
 
 FORBIDDEN_PARTS = {"tests", "docs", "examples", "output", "artifacts"}
-from build import RUNTIME_SCRIPTS as PACKAGED_SCRIPTS
-
-RUNTIME_SCRIPTS = {Path(path).name for path in PACKAGED_SCRIPTS}
+# Written out here instead of imported from build.py, so a command that the
+# references tell agents to run cannot drop out of both lists at once.
+RUNTIME_SCRIPTS = {
+    "lib.py", "craft.json", "scaffold.py", "compose.py", "check_project.py", "page_probe.js",
+    "page_check.mjs", "cdp.mjs", "deck_probe.mjs", "contrast.mjs", "qr.py", "deck_map.py",
+    "release.py", "bundle.py",
+}
 INTERFACE_DOCS = {"index.html", "sheet.html", "getting-started.html", "foundations.html", "atoms.html", "molecules.html", "organisms.html", "templates.html", "pages.html"}
 
 
@@ -52,6 +58,104 @@ def check_entries(archive: Path) -> list[str]:
             assert not (FORBIDDEN_PARTS & set(relative)), f"forbidden path in {archive.name}: {name}"
             assert "specimen" not in path.name and not path.name.startswith("test_"), f"test file in {archive.name}: {name}"
         return names
+
+
+def run_bundle(bundler: Path, project: Path, *flags: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run([sys.executable, *flags, str(bundler), str(project)], text=True, capture_output=True)
+
+
+def check_bundle(bundler: Path, project: Path, root: Path) -> None:
+    """Edge cases of bundle.py, run against the copy from the release."""
+    (project / "media").mkdir()
+    (project / "media/LOGO.PNG").write_bytes((ROOT / "tests/fixtures/media/clip-poster.png").read_bytes())
+    (project / "late.js").write_text("document.body.dataset.late = 'yes';\n", encoding="utf-8")
+    (project / "mod.js").write_text("const end = '</SCRIPT>';\nexport {};\n", encoding="utf-8")
+    (project / "extra.css").write_text('/* note */ .x::after { content: "/* kept */"; }\n', encoding="utf-8")
+    index = project / "index.html"
+    original = index.read_text(encoding="utf-8")
+    extra = (
+        '<a href="mailto:me@example.com">Mail</a> <a href="other.html">Next page</a>'
+        "<img src='media/LOGO.PNG' alt='Logo'>"
+        '<script src="late.js" defer></script><script type="module" src="mod.js"></script>'
+    )
+    index.write_text(original.replace("</head>", '<link rel="stylesheet" href="extra.css">\n</head>')
+                     .replace("</main>", extra + "</main>"), encoding="utf-8")
+    result = run_bundle(bundler, project)
+    assert result.returncode == 0, result.stdout + result.stderr
+    text = (project / "index.single.html").read_text(encoding="utf-8")
+    assert 'href="mailto:me@example.com"' in text and 'href="other.html"' in text, "bundle changed page links"
+    assert 'src="data:image/png;base64,' in text, "an uppercase .PNG in single quotes was not inlined"
+    assert re.search(r'<script src="data:text/javascript;base64,[^"]+" defer>', text), "a defer script lost defer"
+    assert '<script type="module">' in text and "<\\/SCRIPT>" in text and "</SCRIPT>" not in text, "a module script lost its type or </SCRIPT> was not escaped"
+    assert "/* note */" not in text and '"/* kept */"' in text, "CSS comments were not stripped safely"
+    assert text.count("@font-face") == 2, "Cyrillic fonts were inlined into a page with no Cyrillic text"
+    single = root / "bundle-single"
+    single.mkdir()
+    (single / "index.html").write_text(text, encoding="utf-8")
+    execute(root, sys.executable, bundler.parent / "check_project.py", single, "--static-only")
+
+    index.write_text(original.replace("</main>", "<p>Привет</p></main>"), encoding="utf-8")
+    assert run_bundle(bundler, project).returncode == 0
+    assert (project / "index.single.html").read_text(encoding="utf-8").count("@font-face") == 4, "Cyrillic fonts were dropped from a page with Cyrillic text"
+
+    # Broken input fails with a message, also under python -O where asserts vanish.
+    for broken, message in (
+        ("<img src='missing.png' alt=''>", "asset not found: missing.png"),
+        ('<img src="media/LOGO.PNG" srcset="media/LOGO.PNG 2x" alt="">', 'srcset="media/LOGO.PNG 2x"'),
+        ('<video src="media/clip.webm"></video>', 'src="media/clip.webm"'),
+    ):
+        index.write_text(original.replace("</main>", broken + "</main>"), encoding="utf-8")
+        for flags in ((), ("-O",)):
+            result = run_bundle(bundler, project, *flags)
+            assert result.returncode != 0 and message in result.stderr and "Traceback" not in result.stderr, f"{broken} {flags}: {result.stderr}"
+    index.write_text(original, encoding="utf-8")
+
+
+def check_output_guards(root: Path) -> None:
+    """build.py and pages.py refuse to replace the checkout or a folder they did not write."""
+    build = ROOT / "scripts/build.py"
+    pages = ROOT / "scripts/pages.py"
+    for command in (
+        [build, "--clean", "--output", ROOT],
+        [build, "--clean", "--output", ROOT / "assets"],
+        [build, "--clean", "--output", ROOT / "catalog/slides"],
+        [build, "--clean", "--output", ROOT.parent],
+        [pages, "--out", ROOT, "--repository", "o/n"],
+        [pages, "--out", ROOT / "site", "--repository", "o/n"],
+    ):
+        result = subprocess.run([sys.executable, *map(str, command)], cwd=root, text=True, capture_output=True)
+        assert result.returncode != 0 and "refusing" in result.stderr, f"{command}: {result.stdout}{result.stderr}"
+    assert (ROOT / "assets/shared/tokens.css").is_file() and (ROOT / "site/index.html").is_file()
+
+    foreign = root / "foreign"
+    foreign.mkdir()
+    (foreign / "keep.txt").write_text("mine", encoding="utf-8")
+    for command in ([build, "--clean", "--output", foreign], [pages, "--out", foreign, "--repository", "o/n"]):
+        result = subprocess.run([sys.executable, *map(str, command)], cwd=root, text=True, capture_output=True)
+        assert result.returncode != 0 and "refusing to replace" in result.stderr, result.stdout + result.stderr
+        assert (foreign / "keep.txt").is_file(), "a folder without the marker was removed"
+
+    # A folder the build made itself is replaced, and stale archives stay out of SHA256SUMS.
+    own = root / "own-dist"
+    execute(root, sys.executable, build, "--clean", "--output", own)
+    (own / "craft-old.zip").write_bytes(b"stale")
+    execute(root, sys.executable, build, "--output", own)
+    sums = (own / "SHA256SUMS").read_text(encoding="utf-8")
+    assert "craft-old.zip" not in sums and sums.count(".zip") == 3, sums
+    execute(root, sys.executable, build, "--clean", "--output", own)
+    assert not (own / "craft-old.zip").exists()
+
+    # The site build replaces its own folder, and every local link on the home page resolves there.
+    if shutil.which("magick") or shutil.which("convert"):
+        site = root / "site"
+        for _ in range(2):
+            execute(root, sys.executable, pages, "--out", site, "--repository", "o/n")
+        home = (site / "index.html").read_text(encoding="utf-8")
+        links = re.findall(r'(?:href|src)="([^"#:]+)"', home)
+        assert any(link.startswith("catalog/") for link in links), "the home page has no sample links"
+        missing = [link for link in links if not (site / link).is_file()]
+        assert not missing, f"broken links on the built home page: {missing}"
+    print("✓ build.py and pages.py keep the checkout and foreign folders")
 
 
 def main() -> None:
@@ -93,6 +197,9 @@ def main() -> None:
         root = temporary / "craft-complete"
         scripts = root / "scripts"
         assert {path.name for path in scripts.iterdir() if path.is_file()} == RUNTIME_SCRIPTS
+        # Same bytes no matter which system built the archive.
+        with zipfile.ZipFile(complete) as package:
+            assert all(info.create_system == 3 for info in package.infolist()), "archive entries do not say Unix"
         execute(root, sys.executable, scripts / "check_project.py", root / "catalog/interfaces", "--resource-root", root)
         execute(root, sys.executable, scripts / "check_project.py", root / "catalog/slides", "--resource-root", root)
         for page in ("index.html", "atoms.html", "organisms.html", "pages.html"):
@@ -116,6 +223,9 @@ def main() -> None:
             "--html", "SECTION_CONTENT=<p>Check</p>",
         )
         execute(root, sys.executable, scripts / "check_project.py", interface)
+        check_bundle(scripts / "bundle.py", interface, temporary)
+        print("✓ bundle.py from the archive packs a page into one file")
+        check_output_guards(temporary)
 
         slides = temporary / "slides-project"
         execute(root, sys.executable, scripts / "scaffold.py", slides, "--surface", "slides", "--title", "Release check")
