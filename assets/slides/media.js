@@ -35,9 +35,6 @@
   const slidesRoot = deck?.querySelector('.slides');
   if (!slidesRoot || !window.craftDeck) return;
 
-  const pages = [...slidesRoot.querySelectorAll(':scope > .slide')];
-  const videos = [...slidesRoot.querySelectorAll('video')];
-
   const number = (value, fallback) => {
     const parsed = Number(value);
     return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
@@ -49,22 +46,65 @@
   const releaseRadius = Math.max(videoRadius + 1, number(deck.dataset.releaseVideos, 4));
 
   const pageOf = (element) => element.closest('.slide');
-  const indexOf = (element) => pages.indexOf(pageOf(element));
   const role = (video) => (['demo', 'scene', 'manual'].includes(video.dataset.media) ? video.dataset.media : video.dataset.scene ? 'scene' : 'demo');
-
-  // The same recording on nearby pages: copies of one slide across
-  // reveal steps, or an explicit shared scene.
-  const identity = new Map();
-  videos.forEach((video) => {
-    const page = pageOf(video);
-    const position = [...page.querySelectorAll('video')].indexOf(video);
-    identity.set(video, video.dataset.scene ? `scene:${video.dataset.scene}` : `${page.dataset.key}:${position}`);
-  });
 
   let printing = false;
   const addedControls = new WeakSet();
   const rewinds = new Map();
   const lastTime = new Map();
+  // The same recording on nearby pages: copies of one slide across
+  // reveal steps, or an explicit shared scene.
+  const identity = new Map();
+  const prepared = new WeakSet();
+  // Videos that may be playing, so a pass over playing videos does not
+  // walk the whole deck. A video enters on play and leaves once a pass
+  // finds it paused.
+  const started = new Set();
+
+  // The page the last release pass was centered on. Every video beyond
+  // the release radius of it is already released or was never loaded.
+  // null means no pass yet, so the next one checks the whole deck.
+  let releasedAround = null;
+  const releaseLater = new Set();
+  // Index of the open page. Only its videos may play.
+  let openIndex = -1;
+
+  // Pages and their videos, indexed by page once. A step then touches
+  // only the pages near the open one, so its cost does not grow with the
+  // length of the deck. deck.js creates the pages once, but a deck-local
+  // mechanic may replace them. A change in the list of pages marks the
+  // index stale, and the next use rebuilds it.
+  let pages = [];
+  let videos = [];
+  let videosByPage = [];
+  const pageIndex = new Map();
+  let stale = true;
+  const pageWatch = new MutationObserver(() => { stale = true; });
+  pageWatch.observe(slidesRoot, { childList: true });
+
+  function reindex() {
+    // takeRecords sees a change made earlier in this same task, before
+    // the observer callback runs.
+    if (pageWatch.takeRecords().length) stale = true;
+    if (!stale) return;
+    stale = false;
+    pages = [...slidesRoot.querySelectorAll(':scope > .slide')];
+    videos = [...slidesRoot.querySelectorAll('video')];
+    pageIndex.clear();
+    pages.forEach((page, index) => pageIndex.set(page, index));
+    videosByPage = pages.map((page) => [...page.querySelectorAll('video')]);
+    videosByPage.forEach((list, index) => list.forEach((video, position) => {
+      if (prepared.has(video)) return;
+      identity.set(video, video.dataset.scene ? `scene:${video.dataset.scene}` : `${pages[index].dataset.key}:${position}`);
+      prepare(video);
+    }));
+    // New pages have no release history, so the next pass checks them all.
+    releasedAround = null;
+    openIndex = pages.findIndex((page) => page.hasAttribute('data-active'));
+  }
+
+  const indexOf = (element) => pageIndex.get(pageOf(element)) ?? -1;
+  const videosAt = (index) => videosByPage[index] ?? [];
 
   function rate(video) {
     return number(video.dataset.playbackRate, 1) || 1;
@@ -76,7 +116,8 @@
     if (video.playbackRate !== value) video.playbackRate = value;
   }
 
-  videos.forEach((video) => {
+  function prepare(video) {
+    prepared.add(video);
     // The manager decides on autoplay, otherwise hidden copies start on their own.
     video.autoplay = false;
     video.removeAttribute('autoplay');
@@ -98,7 +139,9 @@
     video.addEventListener('timeupdate', () => {
       if (!video.paused) lastTime.set(identity.get(video), video.currentTime);
     });
-  });
+    // Controls can start a video too, not only play() below.
+    video.addEventListener('play', () => started.add(video));
+  }
 
   const motionActive = () => window.craftDeck.motion.active;
   const isActive = (video) => pageOf(video)?.hasAttribute('data-active') ?? false;
@@ -150,6 +193,7 @@
   function play(video) {
     restore(video);
     applyRate(video);
+    started.add(video);
     const attempt = video.play();
     if (!attempt) return;
     attempt.then(() => markBlocked(video, false)).catch((error) => {
@@ -167,11 +211,11 @@
   let previousPage = null;
 
   function enter(page) {
-    const incoming = [...page.querySelectorAll('video')];
-    for (const video of incoming) {
+    const outgoing = previousPage ? videosAt(pageIndex.get(previousPage)) : [];
+    for (const video of videosAt(pageIndex.get(page))) {
       if (role(video) === 'manual') continue;
       const key = identity.get(video);
-      const predecessor = previousPage && [...previousPage.querySelectorAll('video')].find((item) => identity.get(item) === key);
+      const predecessor = outgoing.find((item) => identity.get(item) === key);
       try {
         if (predecessor && predecessor.readyState > 0) {
           video.currentTime = predecessor.currentTime;
@@ -186,8 +230,13 @@
     }
   }
 
+  // Only the open page holds videos that should play. A video on another
+  // page needs a pause only while it plays or rewinds, and started and
+  // rewinds list exactly those.
   function sync() {
-    for (const video of videos) {
+    reindex();
+    const open = videosAt(openIndex);
+    for (const video of new Set([...open, ...started, ...rewinds.keys()])) {
       if (!isActive(video) || !canPlay()) {
         pause(video);
         continue;
@@ -195,16 +244,18 @@
       if (role(video) === 'manual') continue;
       if (video.paused && !rewinds.has(video)) play(video);
     }
+    started.forEach((video) => { if (video.paused) started.delete(video); });
     if (!motionActive()) {
       // With motion off the video does not start on its own, but the viewer
       // can start it. A scene background needs no controls, it is decoration.
-      videos.filter((video) => isActive(video) && role(video) !== 'scene').forEach((video) => markBlocked(video, true));
+      open.filter((video) => isActive(video) && role(video) !== 'scene').forEach((video) => markBlocked(video, true));
     }
   }
 
   function retry() {
     if (!canPlay()) return;
-    for (const video of videos) {
+    reindex();
+    for (const video of videosAt(openIndex)) {
       if (isActive(video) && video.paused && role(video) !== 'manual' && !rewinds.has(video)) play(video);
     }
   }
@@ -272,12 +323,29 @@
         const page = pages[index];
         if (!page) continue;
         if (distance <= imageRadius) page.querySelectorAll('img').forEach(warmImage);
-        if (distance <= videoRadius) page.querySelectorAll('video').forEach(warmVideo);
+        if (distance <= videoRadius) videosAt(index).forEach(warmVideo);
       }
     }
-    videos.forEach((video) => {
-      if (Math.abs(indexOf(video) - current) > releaseRadius) release(video);
+    // A video to release can sit only on a page that just left the release
+    // radius. A jump across the deck leaves the whole old radius behind.
+    // release() skips a video that still plays, and the previous page may
+    // still play here, since sync() pauses it after this pass. Such a
+    // video waits for the next pass in releaseLater.
+    const leaving = new Set(releaseLater);
+    releaseLater.clear();
+    if (releasedAround === null) {
+      videos.forEach((video) => leaving.add(video));
+    } else {
+      for (let index = releasedAround - releaseRadius; index <= releasedAround + releaseRadius; index += 1) {
+        videosAt(index).forEach((video) => leaving.add(video));
+      }
+    }
+    leaving.forEach((video) => {
+      if (Math.abs(indexOf(video) - current) <= releaseRadius) return;
+      release(video);
+      if (!video.paused) releaseLater.add(video);
     });
+    releasedAround = current;
   }
 
   // A contained frame gets its own aspect ratio so the border follows it
@@ -309,7 +377,8 @@
   });
 
   // Distant videos do not download on page load.
-  const initial = pages.findIndex((page) => page.hasAttribute('data-active'));
+  reindex();
+  const initial = openIndex;
   videos.forEach((video) => {
     if (Math.abs(indexOf(video) - initial) > videoRadius) video.preload = 'none';
   });
@@ -319,10 +388,12 @@
   // prewarm() switches the ones near the open page to eager.
 
   addEventListener('craft-slidechange', (event) => {
+    reindex();
     const page = event.detail.slide;
+    openIndex = pageIndex.get(page) ?? -1;
     enter(page);
     previousPage = page;
-    prewarm(pages.indexOf(page));
+    prewarm(openIndex);
     syncLater();
   });
   addEventListener('craft-motionchange', syncLater);
@@ -335,7 +406,7 @@
 
   window.craftMedia = Object.freeze({
     radius: { images: imageRadius, videos: videoRadius, release: releaseRadius },
-    state: () => videos.map((video) => ({
+    state: () => (reindex(), videos).map((video) => ({
       page: indexOf(video) + 1,
       identity: identity.get(video),
       role: role(video),

@@ -322,7 +322,7 @@
   // The counter changes these inline styles while it runs and gives them
   // back when it ends. A box frozen at the old width would clip the final
   // text after a resize or a switch to full screen.
-  const counterStyles = ['white-space', 'display', 'inline-size', 'text-align', 'justify-self'];
+  const counterStyles = ['white-space', 'display', 'inline-size', 'text-align', 'justify-self', 'contain'];
 
   // Reads only: parse the number and measure the final text. Every counter
   // of a step is read before any of them is written, so the browser lays
@@ -424,6 +424,13 @@
           element.style.justifySelf = 'start';
         }
       }
+      // The text changes every frame inside a box of fixed width. Layout
+      // and style containment tell the browser that the change stays
+      // inside the box. Size containment would drop the height of the text
+      // and paint containment would clip glyph overhang, so both stay off.
+      // Chromium still lays out from the document root when the counter is
+      // a grid or flex item, as most metrics are, so the gain there is small.
+      element.style.contain = 'layout style';
     }
 
     const format = (value) => {
@@ -496,6 +503,8 @@
   };
   let current = pageFromHash();
   let previous = null;
+  // The page that carries data-active now. null until the first render.
+  let activeSlide = null;
   let revealed = [];
   let hideHelpAfterPageInput = false;
 
@@ -511,12 +520,20 @@
     const from = previous;
     previous = current;
 
-    slides.forEach((slide, index) => {
-      const active = index === current;
-      slide.toggleAttribute('data-active', active);
-      if (active) slide.setAttribute('aria-current', 'page');
-      else slide.removeAttribute('aria-current');
+    // A step changes two pages, the one that closes and the one that opens.
+    // The first render does not know which page was marked in the markup,
+    // so it walks every page once. After that the cost of a step does not
+    // grow with the length of the deck.
+    const opened = slides[current];
+    const closing = activeSlide === null ? slides : [activeSlide];
+    closing.forEach((slide) => {
+      if (slide === opened) return;
+      slide.removeAttribute('data-active');
+      slide.removeAttribute('aria-current');
     });
+    opened.setAttribute('data-active', '');
+    opened.setAttribute('aria-current', 'page');
+    activeSlide = opened;
 
     revealed.forEach((element) => element.removeAttribute('data-reveal'));
     // A slide without steps reveals as a whole, so the slide gets the mark.
