@@ -856,9 +856,10 @@ a.tag--accent:hover { --status: var(--accent-fill); text-decoration: underline; 
   font-size: var(--type-body);
 }
 .reading .data-table { font-size: var(--type-lede); }
-.reading .data-table:not(:has(.data-table__sort)) thead th {
-  background: var(--text);
-  color: var(--bg);
+.reading .data-table thead th {
+  background: var(--bg);
+  color: var(--text);
+  border-bottom-color: var(--line-strong);
   font-size: var(--type-body);
   font-weight: 600;
 }
