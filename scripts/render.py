@@ -25,6 +25,8 @@ class Shot:
 
 SHOT_LABELS = {
     "interface-starter": "Minimal interface starter",
+    "interface-report": "Document with a comparison table",
+    "interface-report-mobile": "Document on a phone",
     "interface-bare-light": "Bare interface starter · light theme",
     "interface-bare-dark": "Bare interface starter · dark theme",
     "interface-showcase-light": "Component gallery · light theme",
@@ -53,6 +55,8 @@ SHOT_LABELS = {
 # Deck shots use static motion: the lanes on covers and dividers drift forever, and a
 # moving frame would differ between two runs.
 SHOTS = (
+    Shot("report", "interface-report", 1100, 1160, "?theme=light"),
+    Shot("report", "interface-report-mobile", 390, 1200, "?theme=dark"),
     Shot("interface-blank", "interface-starter", 1440, 900, "?theme=dark"),
     Shot("interface-bare", "interface-bare-light", 1440, 900, "?theme=light"),
     Shot("interface-bare", "interface-bare-dark", 1440, 900, "?theme=dark"),
@@ -121,6 +125,7 @@ def main() -> None:
         sources = {
             **{key: path / "index.html" for key, path in projects.items()},
             "interface-catalog": ROOT / "catalog/interfaces/sheet.html",
+            "report": ROOT / "catalog/interfaces/report.html",
             "interface-showcase": ROOT / "catalog/interfaces/showcase.html",
             "catalog-grid": ROOT / "tests/fixtures/interface-catalog-grid.html",
             "slides-catalog": ROOT / "catalog/slides/index.html",

@@ -5,7 +5,7 @@ Pick page geometry in [geometry](layout.md), building blocks in the [component i
 ## Sizes and type
 
 - A workspace takes the full width and at least the window height. Do not cap a dashboard or tool with an outer `max-width`. Aim for about 65 to 75 characters per line of continuous text.
-- The type scale is fixed: meta text 12 px, interface body 14 px, lede and document prose 16 px, local heading 18 px, section 24 px, page title and metric 32 px. On mobile a section is 22 px and the page title 28 px. Do not use `clamp()` or viewport units for font size.
+- The type scale is fixed: meta text 12 px, interface body 14 px, lede 16 px, local heading 18 px, section 24 px, page title and metric 32 px. On mobile a section is 22 px and the page title 28 px. Use fixed sizes. In a document the headline, chapter and prose have their own scale (64/30/19 px on desktop, 48/26/18 at 760 px, 36/24/17 at 520 px, headline 32 at 360 px).
 - Headings use weight 600 to 700. A page has one `h1`, standalone sections get `h2`, nested blocks `h3`. The class sets the look, not the heading level.
 - The spacing scale `--space-1` to `--space-7` is 4, 8, 12, 16, 20, 24, 32 px. Font, line and icon sizes are not on it. Inside a group use 8 to 16 px, between groups 24 to 32 px. Do not repeat one `.stack` at every level.
 - A text control is at least 44 px tall, an icon button at least 40×40 px. An icon button gets an `aria-label`, a tooltip and a visible focus. Keep the text on a rare or irreversible action.

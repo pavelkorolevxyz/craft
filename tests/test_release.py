@@ -29,7 +29,7 @@ RUNTIME_SCRIPTS = {
     "page_check.mjs", "cdp.mjs", "deck_probe.mjs", "contrast.mjs", "qr.py", "deck_map.py",
     "release.py", "bundle.py",
 }
-INTERFACE_DOCS = {"index.html", "sheet.html", "getting-started.html", "foundations.html", "atoms.html", "molecules.html", "organisms.html", "templates.html", "pages.html"}
+INTERFACE_DOCS = {"index.html", "sheet.html", "getting-started.html", "foundations.html", "atoms.html", "molecules.html", "organisms.html", "templates.html", "pages.html", "report.html"}
 
 
 def digest(path: Path) -> str:

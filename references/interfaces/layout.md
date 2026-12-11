@@ -12,7 +12,7 @@ Finish one sentence before choosing components. "The reader needs to ___, using 
 | Create or edit | `blank` | Title, related fields grouped by decision, validation beside inputs, actions after the last field. Size the form to its inputs |
 | Embed a fragment | `bare` | Continue the host's heading hierarchy and edges |
 
-Both standalone starters already have a header. Compose into `#craft-content`. Mix modes locally. A report can contain a wide table. A tool can explain a result in a short `.prose` block.
+Both standalone starters already have a header. Compose into `#craft-content`. Mix modes locally. In a report, let a wide table scroll inside the text column. A tool can explain a result in a short `.prose` block.
 
 ## Compose the screen
 

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Checking a layout at three widths</title>
+  <link rel="icon" href="../../assets/shared/favicon-interface.svg" type="image/svg+xml">
+  <script src="../../assets/interfaces/theme.js"></script>
+  <link rel="stylesheet" href="../../assets/shared/tokens.css">
+  <link rel="stylesheet" href="../../assets/interfaces/theme.css">
+</head>
+<body>
+  <svg class="icon-sprite" aria-hidden="true">
+    <symbol id="icon-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"/></symbol>
+    <symbol id="icon-moon" viewBox="0 0 24 24"><path d="M20.5 14.2A8 8 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"/></symbol>
+  </svg>
+  <main class="shell" data-craft-layout="interface" data-craft-shell="app">
+    <header class="page-head">
+      <div class="page-head__main"><h1>Checking a layout <em>at three widths</em></h1></div>
+      <div class="page-head__tools">
+        <button class="button button--stable button--icon theme-switch" type="button" data-theme-toggle aria-pressed="false">
+          <span class="button__label button__label--rest"><svg class="icon" aria-hidden="true"><use href="#icon-sun"/></svg></span>
+          <span class="button__label button__label--pressed"><svg class="icon" aria-hidden="true"><use href="#icon-moon"/></svg></span>
+        </button>
+      </div>
+    </header>
+    <div id="craft-content" class="reading reading--steps">
+      <section class="section" aria-labelledby="widest">
+        <div class="section-head"><h2 id="widest">Start with the widest row</h2></div>
+        <div class="prose">
+          <p>A table that fits on a laptop can push the whole page sideways on a phone. Open the same report at all three widths and follow the last column as the window narrows.</p>
+        </div>
+        <figure>
+          <div class="table-scroll" tabindex="0" role="region" aria-label="Layout checks by viewport">
+            <table class="data-table data-table--text">
+              <thead><tr><th scope="col">Viewport</th><th scope="col">Inspect</th><th scope="col">Expected result</th></tr></thead>
+              <tbody>
+                <tr>
+                  <th scope="row">1440 × 900<span class="cell-bar" style="--value:100%" aria-hidden="true"></span></th>
+                  <td>Reading column</td><td>Text and tables share both edges</td>
+                </tr>
+                <tr>
+                  <th scope="row">390 × 844<span class="cell-bar" style="--value:27.08%" aria-hidden="true"></span></th>
+                  <td>Wide table</td><td>Only the table scrolls sideways</td>
+                </tr>
+                <tr>
+                  <th scope="row">320 × 720<span class="cell-bar" style="--value:22.22%" aria-hidden="true"></span></th>
+                  <td>Last column</td><td>All values remain reachable</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <figcaption>Window dimensions in pixels. Bars compare widths against the largest screen.</figcaption>
+        </figure>
+        <div class="prose"><p>On a phone, scroll to the last column. The heading and this paragraph should stay in place.</p></div>
+      </section>
+      <section class="section" aria-labelledby="keys">
+        <div class="section-head"><h2 id="keys">Try the keyboard</h2></div>
+        <div class="prose">
+          <p>Press Tab to move from the theme switch to the table. If any columns are hidden, use the arrow keys to bring them into view.</p>
+          <h3>Before sharing</h3>
+          <ul>
+            <li>Check the same rows in both themes.</li>
+            <li>Open print preview and check that the caption stays with its table.</li>
+          </ul>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

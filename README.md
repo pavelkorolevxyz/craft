@@ -68,7 +68,7 @@ python3 scripts/scaffold.py ./output/talk --surface slides --title "Talk" --auth
 | Option | Values |
 |---|---|
 | `--surface` | `interface` (default) or `slides` |
-| `--template` | interface: `blank` (default) has a header, a theme toggle and the [shell](references/interfaces/shell.md) rules. `document` sets up a reading column with a title, theme toggle and room for wide figures. `bare` is styles only, for a block inside another site. Slides have one template, `deck` |
+| `--template` | interface: `blank` (default) has a header, a theme toggle and the [shell](references/interfaces/shell.md) rules. `document` sets up a reading column with a display title, theme toggle and aligned figures. `bare` is styles only, for a block inside another site. Slides have one template, `deck` |
 | `--author` | slides only. The deck opens with the cover slide instead of the title card |
 | `--lang` | document language, `en` by default. For `ru` see [material in Russian](references/russian.md) |
 | `--delivery` | `local` (default) copies fonts into the project. `web` loads them from Google Fonts |

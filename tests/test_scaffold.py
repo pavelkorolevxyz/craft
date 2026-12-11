@@ -537,7 +537,7 @@ def test_page_geometry(outputs: dict[str, Path]) -> None:
         reading.innerHTML = `<section class="section">
           <div class="section-head"><h2>Results</h2></div>
           <div class="prose"><p>First paragraph</p><h3>Details</h3><p>Second paragraph</p></div>
-          <figure class="reading-wide"><div class="table-scroll">
+          <figure><div class="table-scroll">
             <table class="data-table" style="min-width:60rem"><tbody><tr><td>Value</td></tr></tbody></table>
           </div></figure>
         </section>`;
@@ -550,7 +550,8 @@ def test_page_geometry(outputs: dict[str, Path]) -> None:
           toggle: before !== document.documentElement.dataset.theme,
           alignment: ['h1','h2','p'].every(s => Math.abs(rect(s).left - text.left) < 1),
           rhythm: rect('h3').top - rect('p').bottom > rect('h3 + p').top - rect('h3').bottom,
-          breakout: innerWidth > 1000 ? wide.width > text.width : wide.width === text.width,
+          measure: wide.left === text.left && wide.right === text.right,
+          scroll: rect('.table-scroll').width === text.width && document.querySelector('.table-scroll').scrollWidth > text.width,
           fit: document.documentElement.scrollWidth <= innerWidth,
         };
     """

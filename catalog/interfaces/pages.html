@@ -5,7 +5,7 @@
 <section class="component-doc" id="validated-form" data-recipe-doc="validated-form"><header class="component-doc__head"><div><h2>Validated form</h2><p class="component-doc__summary">Errors stay next to their fields. One notice explains the form result.</p></div></header><div class="component-preview" data-preview><form class="stack" style="--stack-gap: var(--space-4)"><div class="form-grid"><div class="field"><label class="field__label" for="recipe-name">Name</label><input id="recipe-name" value="Field" aria-describedby="recipe-name-hint"><p class="field__hint" id="recipe-name-hint">3 to 40&nbsp;characters.</p><p class="field__error"></p></div><div class="field"><label class="field__label" for="recipe-id">Identifier</label><input id="recipe-id" value="?" aria-invalid="true" aria-describedby="recipe-id-error"><p class="field__hint"></p><p class="field__error" id="recipe-id-error">Use Latin letters and hyphens.</p></div></div><aside class="notice notice--error" role="alert"><i class="notice__mark" aria-hidden="true"></i><div><strong class="notice__title">Check one field</strong><p>Fix the identifier before saving.</p></div></aside><div class="form-actions"><button class="button button--primary" type="submit">Save</button><button class="button" type="button">Cancel</button></div></form></div><details class="disclosure component-code"><summary><svg class="icon" aria-hidden="true"><use href="#icon-chevron"/></svg>Recipe markup</summary><pre><code data-preview-code></code></pre></details><div class="component-notes"><section><h3>Build order</h3><ol><li>Validate a field after input or submit.</li><li>Link the error to its control.</li><li>State the number of errors in the summary message.</li></ol></section><section><h3>Parts</h3><div class="tag-list"><a class="tag" href="molecules.html#field">Field</a><a class="tag" href="molecules.html#notice">Notice</a><a class="tag" href="atoms.html#button">Button</a></div></section></div></section><section class="component-doc" id="report" data-recipe-doc="report">
   <header class="component-doc__head"><div>
     <h2>Report</h2>
-    <p class="component-doc__summary">Use <code>--template document</code> for a reading column with room for wide figures. The starter supplies the title and theme switch.</p>
+    <p class="component-doc__summary">Use <code>--template document</code> to align text and figures. <a href="report.html">Open the complete document</a>.</p>
   </div></header>
   <div class="component-preview component-preview--flush" data-preview>
     <div class="reading">
@@ -14,7 +14,7 @@
         <div class="prose">
           <p>A table can fit on a laptop and still push the entire page sideways on a phone. Start with the widest row and follow it through the three sizes Craft checks.</p>
         </div>
-        <figure class="reading-wide">
+        <figure>
           <div class="table-scroll" tabindex="0" role="region" aria-label="Layout checks by viewport">
             <table class="data-table data-table--text">
               <thead><tr><th scope="col">Viewport</th><th scope="col">Inspect</th><th scope="col">Expected result</th></tr></thead>
@@ -33,7 +33,7 @@
   </div>
   <details class="disclosure component-code"><summary><svg class="icon" aria-hidden="true"><use href="#icon-chevron"/></svg>Recipe markup</summary><pre><code data-preview-code></code></pre></details>
   <div class="component-notes">
-    <section><h3>Build order</h3><ol><li>Put the section inside the existing reading container. Use an h2 under the page title.</li><li>State the finding before the evidence.</li><li>Widen only the figure, then return to the text column.</li></ol></section>
+    <section><h3>Build order</h3><ol><li>Put the section inside the existing reading container. Use an h2 under the page title.</li><li>State the finding before the evidence.</li><li>Keep the table and caption flush with the paragraphs.</li></ol></section>
     <section><h3>Parts</h3><div class="tag-list"><a class="tag" href="templates.html#document">Document</a><a class="tag" href="organisms.html#data-table">Data table</a></div></section>
   </div>
 </section></article></main></div></body></html>

@@ -8,7 +8,7 @@ Start with `scaffold.py <folder> --surface interface --template document --title
 <section class="section">
   <div class="section-head"><h2>What changed?</h2></div>
   <div class="prose"><p>State the finding and the comparison period.</p></div>
-  <figure class="reading-wide">
+  <figure>
     <!-- Insert the chart or a .table-scroll here. -->
     <figcaption>Give the source, units or sample limits here.</figcaption>
   </figure>
@@ -16,7 +16,9 @@ Start with `scaffold.py <folder> --surface interface --template document --title
 </section>
 ```
 
-The heading, body and next paragraph share a 42 rem column. Place a wide figure directly in the section so it can use the outer band. Keep a small exhibit in the column by omitting `.reading-wide`. A caption travels with the figure. State the implication once in the text. See [the live report](../../../catalog/interfaces/pages.html#report).
+Title, text, table and caption share one 51 rem column. Check both edges. Keep a wide table inside `.table-scroll` and a figure directly inside the section. Use a full-width workspace if comparing many columns is the main task.
+
+For a title with one decisive phrase, wrap that phrase in `em` inside the existing `h1`. Let the title wrap naturally. Add `.reading--steps` to `.reading` only when section order matters. The numbers follow section order. See the [full example](../../../catalog/interfaces/report.html).
 
 Group consecutive paragraphs, subheads and lists in one `.prose`. It sets their rhythm and leaves the outer spacing to the section. Keep controls and data components outside it.
 

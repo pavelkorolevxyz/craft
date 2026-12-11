@@ -85,7 +85,10 @@
   --space-7: 32px;
   --gutter: var(--space-5);
   --section-y: var(--space-7);
-  --reading-width: 42rem;
+  --reading-width: 51rem;
+  --type-headline: 64px;
+  --type-chapter: 30px;
+  --type-reading: 19px;
   --document-width: calc(72ch + 30rem + var(--space-7));
   --ease-out: cubic-bezier(.16, 1, .3, 1);
 }
@@ -173,6 +176,9 @@ h1 { max-width: 24ch; font-size: var(--type-page); font-weight: 650; line-height
 .workspace-head--compact .workspace-head__tools > * { max-width: 100%; overflow-wrap: anywhere; }
 .workspace-head--compact:has(.workspace-head__lede) { padding-block: var(--space-5); align-items: end; }
 .workspace-head h1 { font-size: var(--type-section); }
+.shell > .workspace-head { background: var(--bg); }
+.shell > .workspace-head h1 { font-size: var(--type-page); letter-spacing: -.045em; }
+.shell > .workspace-head + .tabs--page > .tablist { background: var(--bg); border-bottom-color: var(--line-strong); }
 .workspace-head__lede { max-width: 64ch; color: var(--muted); }
 .workspace-head__tools { display: flex; align-items: end; gap: var(--space-3); }
 .workspace-head__tools > label { color: var(--muted); font-size: var(--type-service); }
@@ -191,6 +197,15 @@ h1 { max-width: 24ch; font-size: var(--type-page); font-weight: 650; line-height
 .scoreboard--compact .metric { padding: var(--space-4) var(--gutter); }
 .scoreboard--compact .metric__value { font-size: 24px; }
 .scoreboard--compact .metric__label { margin-top: var(--space-1); font-size: var(--type-service); }
+
+/* In a workspace the strip is one row of figures, with rules between
+   values. Keep the compact sizing in narrow panels. */
+.shell .scoreboard--compact { border: 0; }
+.shell .scoreboard--compact .metric { background: var(--bg); }
+@media (min-width: 861px) {
+  .shell .scoreboard--compact .metric__value { font-size: var(--type-page); }
+  .shell .scoreboard--compact .metric__label { font-size: var(--type-body); }
+}
 
 .section { padding: var(--section-y) var(--gutter); border-bottom: 1px solid var(--line); }
 .section--tight { padding-block: var(--space-6); }
@@ -299,6 +314,10 @@ h3 { font-size: var(--type-local); line-height: 1.25; }
    of the column. The sort arrow moves to the left so the label sits over the numbers. */
 .data-table .data-table__num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .data-table th.data-table__num .data-table__sort { flex-direction: row-reverse; }
+/* The printed number is the accessible value. The shared maximum
+   belongs to the column, so a shorter bar always means a smaller value. */
+.cell-bar { display: block; width: 7rem; max-width: 100%; height: 6px; margin-top: var(--space-2); background: var(--track); }
+.cell-bar::before { content: ""; display: block; height: 100%; width: var(--value); background: var(--data-red); }
 .data-table tbody tr[data-interactive] { cursor: pointer; }
 /* A row under the pointer turns its label red, and the selected row keeps
    the fill. That way hover and selection show at the same time and do not
@@ -774,28 +793,91 @@ a.tag--accent:hover { --status: var(--accent-fill); text-decoration: underline; 
    not reset the computed symmetric document padding. */
 .document-band { padding-inline: max(var(--gutter), (100% - var(--document-width)) / 2); }
 
-/* Document starter. The title and prose share a measure. A wide exhibit
-   can use the band around it without widening the surrounding paragraphs. */
+/* One measure for title, prose, captions and exhibits. The scrollport
+   stays inside this measure even when the table needs more room. */
+.page-head:has(.page-head__tools), .reading {
+  width: min(var(--reading-width), 100% - 2 * var(--gutter));
+  margin-inline: auto;
+}
 .page-head:has(.page-head__tools) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--space-4);
   align-items: start;
-  padding-inline: max(var(--gutter), (100% - var(--reading-width)) / 2);
-  border-bottom: 1px solid var(--line);
+  padding: calc(2 * var(--section-y)) 0 var(--section-y);
+  border-bottom: 1px solid var(--line-strong);
 }
-.page-head:has(.page-head__tools) h1 { max-width: none; line-height: 1.15; }
-.reading > .section { padding-inline: max(var(--gutter), (100% - var(--document-width)) / 2); }
-.reading > .section > * { max-width: var(--reading-width); margin-inline: auto; }
-.reading > .section > .reading-wide { max-width: none; }
-.reading > .section > .section-head h2 { max-width: none; text-wrap: balance; }
-.reading > .section > :is(.prose, p, ul, ol) { font-size: var(--type-lede); line-height: 1.65; }
-.reading > .section > :where(p, ul, ol, figure) { margin-block: 0; }
+.page-head:has(.page-head__tools) h1 {
+  max-width: none;
+  font-size: var(--type-headline);
+  letter-spacing: -.045em;
+  line-height: 1.02;
+  font-weight: 700;
+}
+.page-head h1 em { color: var(--accent); font-style: normal; }
+.page-head:has(.page-head__tools) .page-head__lede {
+  font-size: var(--type-local);
+  margin-top: var(--space-5);
+  text-wrap: pretty;
+}
+.reading > .section { padding-inline: 0; }
+.reading > .section--accent { padding-inline: var(--gutter); }
+.reading > .section:not(.section--tight) { padding-block: calc(var(--section-y) + var(--space-3)); }
+.reading > .section > .section-head h2 {
+  max-width: none;
+  font-size: var(--type-chapter);
+  line-height: 1.15;
+  letter-spacing: -.04em;
+  text-wrap: balance;
+}
+/* Number only a sequence the reader must follow. */
+.reading--steps { counter-reset: chapter; }
+.reading--steps > .section { counter-increment: chapter; }
+.reading--steps > .section > .section-head h2::before {
+  content: counter(chapter, decimal-leading-zero) / "";
+  color: var(--accent);
+  margin-inline-end: var(--space-4);
+  font-variant-numeric: tabular-nums;
+}
+.reading > .section > :is(.prose, p, ul, ol) {
+  max-width: none;
+  font-size: var(--type-reading);
+  line-height: 1.58;
+}
+.reading > .section > :where(p, ul, ol, figure) { margin: 0; }
 .reading > .section > * + * { margin-block-start: var(--space-6); }
 .reading > .section > .section-head { margin-block-end: var(--space-4); }
 .reading > .section > .section-head + * { margin-block-start: 0; }
-.reading-wide > figcaption { margin-top: var(--space-2); color: var(--muted); font-size: var(--type-body); }
+.reading .prose > h3 { font-size: var(--type-section); }
+.reading .prose li::marker { color: var(--accent); }
+.reading > .section > figure > figcaption:not(.code-block__head) {
+  margin-top: var(--space-3);
+  color: var(--muted);
+  font-size: var(--type-body);
+}
+.reading .data-table { font-size: var(--type-lede); }
+.reading .data-table:not(:has(.data-table__sort)) thead th {
+  background: var(--text);
+  color: var(--bg);
+  font-size: var(--type-body);
+  font-weight: 600;
+}
+.reading .data-table tbody th { font-size: inherit; color: var(--text); background: none; font-weight: 600; }
+.reading .data-table :is(th, td) { padding: var(--space-4); }
+@media (max-width: 760px) {
+  :root { --type-headline: 48px; --type-chapter: 26px; --type-reading: 18px; }
+}
+@media (max-width: 520px) {
+  :root { --type-headline: 36px; --type-chapter: 24px; --type-reading: 17px; }
+  .page-head:has(.page-head__tools) { padding-top: var(--section-y); gap: var(--space-2); }
+  .reading > .section:not(.section--tight) { padding-block: var(--section-y); }
+  .reading .data-table :is(th, td) { padding: var(--space-3); }
+  .reading--steps > .section > .section-head h2::before { margin-inline-end: var(--space-2); }
+}
 
+@media (max-width: 360px) {
+  :root { --type-headline: 32px; }
+}
 .footer { display: flex; justify-content: space-between; gap: var(--space-4); padding: var(--space-4) var(--gutter); background: var(--raise); color: var(--muted); font-size: var(--type-service); }
 
 @media (max-width: 860px) {
@@ -901,10 +983,14 @@ a.tag--accent:hover { --status: var(--accent-fill); text-decoration: underline; 
   .shell { min-height: 0; }
   .page-head { position: static; }
   .page-head__tools { display: none; }
-  .page-head:has(.page-head__tools) { display: block; padding-inline: max(0px, (100% - var(--reading-width)) / 2); }
-  .reading > .section { padding-inline: 0; }
+  :root { --type-headline: 36px; --type-chapter: 22px; --type-reading: 16px; }
+  .page-head:has(.page-head__tools), .reading { width: 100%; }
+  .page-head:has(.page-head__tools) { display: block; padding-block: var(--space-4); }
+  .reading > .section:not(.section--tight) { padding-block: var(--space-5); }
+  .reading .data-table :is(th, td) { padding: var(--space-2); }
+  .reading .data-table { font-size: var(--type-body); }
   .reading .prose { orphans: 3; widows: 3; }
-  .reading-wide > figcaption { break-before: avoid; }
+  .reading figure > figcaption { break-before: avoid; }
   .section { break-inside: auto; }
   .metric, .scoreboard, .notice, pre, blockquote, tr { break-inside: avoid; }
   .section-head, h2, h3 { break-after: avoid; }

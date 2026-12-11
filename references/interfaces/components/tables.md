@@ -2,6 +2,8 @@
 
 `data-table.html` creates a `.data-table` inside `.table-scroll`. Text and its header align left. The last column aligns right by default. For descriptions or sentences in that column use `.data-table--text` on the table to keep a common left edge. Mark a numeric column in the middle with `.data-table__num` on the `th` and every `td`, for right alignment and tabular figures. State units and use the same precision. Add a `caption` if the section heading does not explain the table's purpose. `.total` marks the totals row.
 
+A `.cell-bar` under a value shows relative magnitude. Keep the printed number. Give each bar `aria-hidden="true"` and set `--value` to its percentage of the same positive maximum. Use one unit across the whole column.
+
 A numeric matrix with short cells keeps its columns and scrolls horizontally on a narrow screen. `.table-scroll` fades the edge that hides more columns by itself, so add no shadows of your own. A text table unfolds into records:
 
 ```html
