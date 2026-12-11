@@ -1216,7 +1216,7 @@
           ],
           "slots": {
             "title": "Shared finding",
-            "metrics": "Values with units and short labels",
+            "metrics": "Use .scoreboard for peers. For one main number and two supporting figures of up to two digits each, use .scoreboard.scoreboard--lead with the main value first. Keep a label with each value.",
             "source": "Source and period"
           },
           "reveal": {

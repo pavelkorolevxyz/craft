@@ -1,15 +1,14 @@
 # Slide visual language
 
-Choose the layout and reveal plan with the [selection rules](selection.md). Take HTML and mechanics from the [mechanics](authoring.md). This file covers only styling. For numeric visuals, also read [charts](charts.md).
+See [selection](selection.md), [mechanics](authoring.md) and [charts](charts.md).
 
 ## Stage and scale
 
-- A fixed 16:9 stage, built for a projector, a TV and a phone recording. Do not stretch a responsive interface to slide size.
-- A page uses the current theme's neutral background or the red accent one. `.surface-panel` is a local surface, not a third page background.
-- Content is no smaller than about `1.4cqw`. If a table, code or caption is unreadable on a 390 px wide stage, split the material instead of shrinking the font.
-- The only persistent chrome is an optional title at top left and the number at bottom right.
-- An image may fill the whole slide. Add a caption only for context or to point at a detail.
-- A URL shown on a slide comes with a large working QR code, one resource per slide. `scripts/qr.py` makes the code. Rules are in [QR code](qr.md).
+- Use the fixed 16:9 stage. Keep content at least `1.4cqw`. Split material that fails at 390 px.
+- Use a neutral or accent background. Keep panels local.
+- Keep the title top left and number bottom right. On covers, keep the title clear of the diagonal lanes.
+- Caption full-bleed images only to add context.
+- One visible URL per slide, with a working [QR code](qr.md).
 
 ## Theme roles
 
@@ -46,9 +45,9 @@ Reuse the roles instead of a new font size and caption style per layout. A local
 
 | Construct | How it looks |
 |---|---|
-| `.bullets`, `.plain-list` | A number in its own column for spoken order; a circle for equal items. Rows share a baseline grid and a thin top line, density via `--row-pad` |
-| `.scoreboard` | Labeled values. An item number is not a metric |
-| `.data-table` | Shared headers, the same row structure, exact values. Numbers and their headers align the same way |
+| `.bullets`, `.plain-list` | Numbers for order, dots for peers. Short lists without notes use larger type. Check the longest row |
+| `.scoreboard` | Two to four labeled values. Put `.is-focus` on one column if needed. Use `.scoreboard--lead` for three short numbers (up to two digits each), the main one first |
+| `.data-table` | Unfilled header with one rule. Align each number with its header |
 | `.steps` | Numbered actions without a time axis |
 | `.timeline` | Dated events or periods; `.is-current` means the real current state, not a position in order |
 | `.flow` | Equal rectangular nodes with one centered line; a link fills the gap and its arrowhead touches the node edge |

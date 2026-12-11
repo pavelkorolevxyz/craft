@@ -45,6 +45,7 @@ SHOT_LABELS = {
     "slides-catalog-parts": "Slide catalog · parts of a whole in the light theme",
     "slides-catalog-recording": "Slide catalog · mobile recording",
     "slides-catalog-grid": "Slide catalog · grid overview",
+    "slides-case-study-metrics": "Lead number with two supporting values",
     "slides-case-study-cover": "How a Craft deck gets built · cover",
     "slides-case-study-grid": "How a Craft deck gets built · linked overview",
     "slides-case-study-recording": "How a Craft deck gets built · mobile recording",
@@ -52,8 +53,7 @@ SHOT_LABELS = {
 }
 
 # Every shot names its theme, so the render does not depend on the system color scheme.
-# Deck shots use static motion: the lanes on covers and dividers drift forever, and a
-# moving frame would differ between two runs.
+# Static motion captures the final frame of each reveal.
 SHOTS = (
     Shot("report", "interface-report", 1100, 1160, "?theme=light"),
     Shot("report", "interface-report-mobile", 390, 1200, "?theme=dark"),
@@ -76,6 +76,7 @@ SHOTS = (
     Shot("slides-catalog", "slides-catalog-parts", 1280, 720, "?motion=static&theme=light#38"),
     Shot("slides-catalog", "slides-catalog-recording", 390, 844, "?motion=static&theme=dark#1"),
     Shot("slides-catalog", "slides-catalog-grid", 1440, 900, "?motion=static&theme=dark&view=grid#1"),
+    Shot("slides-case-study", "slides-case-study-metrics", 1280, 720, "?motion=static&theme=dark#layout-set/3"),
     Shot("slides-case-study", "slides-case-study-cover", 1280, 720, "?motion=static&theme=light#1"),
     Shot("slides-case-study", "slides-case-study-grid", 1440, 900, "?motion=static&theme=light&view=grid#1"),
     Shot("slides-case-study", "slides-case-study-recording", 390, 844, "?motion=static&theme=light#4"),

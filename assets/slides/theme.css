@@ -178,7 +178,7 @@
   border-top: var(--rule) solid var(--line);
 }
 .plain-list > li:first-child, .bullets > li:first-child, .chart-keys > li:first-child { border-top: 0; }
-/* Density follows the real number of items. The font size does not change. */
+/* Density follows the real number of items. Short numbered agendas also use a larger type scale. */
 .plain-list:has(> li:nth-child(4)), .bullets:has(> li:nth-child(4)), .chart-keys:has(> li:nth-child(4)) { --row-pad: 1.7cqh; }
 .plain-list:has(> li:nth-child(6)), .bullets:has(> li:nth-child(6)), .chart-keys:has(> li:nth-child(6)) { --row-pad: 1cqh; }
 
@@ -202,8 +202,8 @@
 }
 
 
-/* Vector diagonal lanes. The lines extend past the viewBox, so the
-   pattern covers the slide edge to edge with no gaps. */
+/* Crop the existing vector at the outside edge. Keep the title on
+   solid paint and the lane angle identical across deck sizes. */
 .lanes {
   position: absolute;
   inset: 0;
@@ -211,12 +211,14 @@
   height: 100%;
   pointer-events: none;
   overflow: hidden;
+  clip-path: polygon(89% 0, 100% 0, 100% 100%, 60.875% 100%);
 }
 .lanes path {
   fill: none;
   stroke: currentColor;
-  stroke-width: 48;
-  opacity: .09;
+  stroke-width: 72;
+  transform: scale(2.5);
+  opacity: .28;
 }
 
 /* --- service elements: slide title at the top left, number at the bottom right.
@@ -227,25 +229,25 @@
 }
 .slide-title, .comparison-title {
   left: var(--pad-x); top: var(--pad-y);
-  font: 600 2.4cqw/1.12 var(--font-display);
-  letter-spacing: -.02em;
-  max-width: 70cqw;
+  font: 650 2.85cqw/1.08 var(--font-display);
+  letter-spacing: -.038em;
+  max-width: 88cqw;
 }
-/* the number works like a jersey number: large, but the same on every slide */
+/* Keep the folio quieter than the claim. */
 .slide-number {
   right: var(--pad-x); bottom: var(--pad-y);
-  font: 700 2.9cqw/1 var(--font-display); letter-spacing: -.03em;
+  font: 600 2cqw/1 var(--font-display); letter-spacing: -.03em;
   opacity: .92;
 }
 .slide-number span {
-  font: 500 .5em/1 var(--font-text); letter-spacing: .04em;
+  font: 500 .7em/1 var(--font-text);
   opacity: .72; margin-left: .4em;
 }
 
 /* --- typography --- */
 .type-hero {
   font: 700 7.2cqw/1.04 var(--font-display);
-  letter-spacing: -.03em; margin: 0;
+  letter-spacing: -.045em; margin: 0;
 }
 .type-title {
   font: 700 3.9cqw/1.08 var(--font-display);
@@ -284,12 +286,14 @@
 
 /* --- 01 cover --- */
 .s-cover .type-hero, .s-title-card .type-hero {
-  font-size: 8.2cqw; line-height: 1.02; max-width: 13ch; text-wrap: balance;
+  font-size: 9.6cqw; line-height: 1; max-width: 67cqw; text-wrap: balance;
 }
-/* the author pairs with the number: same edge, same baseline, same font size */
+/* The title can take three lines. Keep a clear space for the author. */
+.s-cover .pad { justify-content: flex-start; padding-top: 8cqh; }
+.s-title-card .type-hero { max-width: 88cqw; }
 .byline {
   position: absolute; left: var(--pad-x); bottom: var(--pad-y);
-  font: 700 2.9cqw/1 var(--font-display);
+  font: 500 2.5cqw/1.15 var(--font-text);
   letter-spacing: -.03em; margin: 0;
 }
 /* An optional event follows the author, quieter, after a dot. An empty
@@ -304,48 +308,41 @@
 .s-cover .slide-number { display: none; }
 
 /* --- 02 section --- */
-.s-section .lanes path {
-  stroke: var(--surface-muted);
-  opacity: 1;
-}
-.s-section .pad { justify-content: center; gap: 1.5cqh; }
-/* The right edge of the digit sits on the same margin as the page number. */
+.s-section .lanes { clip-path: polygon(80% 0, 100% 0, 100% 13%, 76.34% 13%); }
+.s-section .lanes path { stroke: var(--accent-mark); opacity: 1; }
+/* Align the chapter number with the folio below it. */
 .s-section .jersey {
   position: absolute; right: var(--pad-x); top: 50%; transform: translateY(-50%);
-  font: 700 30cqw/.78 var(--font-display); letter-spacing: -.04em; color: var(--text);
+  font: 700 31cqw/.85 var(--font-display); letter-spacing: -.065em; color: var(--accent);
 }
-/* A two-digit number takes the right half of the stage, the title stays to the left. */
-.s-section .type-hero { position: relative; font-size: 6.4cqw; max-width: 52cqw; }
-
-/* --- 04 agenda: a list of sections, nothing else --- */
+.s-section .type-hero { position: relative; font-size: 7.6cqw; max-width: 51cqw; text-wrap: balance; }
 
 /* --- 04 statement --- */
 .s-statement .pad { justify-content: center; gap: 7cqh; }
-.s-statement .type-hero { font-size: 6.6cqw; max-width: 15ch; }
+.s-statement .type-hero { font-size: 7.6cqw; max-width: 85cqw; text-wrap: balance; }
 .s-statement u { text-decoration: none; background: linear-gradient(currentColor, currentColor) 0 100% / 100% .08em no-repeat; box-decoration-break: clone; }
 
-/* --- 05 list: the number sits in its own column behind a vertical line --- */
+/* --- 05 lists: short agendas read from the back of the room.
+   Count hidden items too so the type stays fixed through a reveal. */
 .bullets > li {
-  position: relative;
-  display: grid; grid-template-columns: 7cqw 1fr; gap: 0; align-items: stretch;
-}
-.bullets li > div { padding-left: 2cqw; }
-.bullets li::after {
-  content: "";
-  position: absolute; left: 7cqw; inset-block: 0;
-  border-left: var(--rule) solid var(--line);
+  display: grid;
+  grid-template-columns: 7cqw minmax(0, 1fr);
+  align-items: baseline;
 }
 .bullets li::before {
   content: attr(data-n);
-  text-align: center;
-  font: 700 3.1cqw/1 var(--font-display); letter-spacing: -.03em; color: var(--accent);
+  font: 600 var(--point-size, 2.5cqw)/1 var(--font-display);
+  letter-spacing: -.04em; color: var(--accent);
 }
+.bullets:not(:has(small, > li:nth-child(6))) { --point-size: 3.15cqw; }
+.bullets:not(:has(small, > li:nth-child(4))) { --point-size: 4.1cqw; }
+
 /* A point's title is a <strong>. An h3 still works where a divider h2 comes before. */
-:is(.bullets, .plain-list) li > div > :is(h3, strong):first-child { display: block; font: 600 2.25cqw/1.25 var(--font-display); letter-spacing: -.02em; margin: 0 0 .7cqh; }
+:is(.bullets, .plain-list) li > div > :is(h3, strong):first-child { display: block; font: 600 var(--point-size, 2.25cqw)/1.18 var(--font-display); letter-spacing: -.035em; margin: 0 0 .7cqh; }
 .bullets li small, .plain-list li small { font: 400 1.6cqw/1.5 var(--font-text); opacity: .85; }
 /* A list point with a title: the circle sits on the title's first line. */
 .plain-list > li:has(> div > :is(h3, strong):first-child) { align-items: start; }
-.plain-list > li:has(> div > :is(h3, strong):first-child)::before { margin-top: calc((2.25cqw * 1.25 - var(--marker-size)) / 2); }
+.plain-list > li:has(> div > :is(h3, strong):first-child)::before { margin-top: calc((2.25cqw * 1.18 - var(--marker-size)) / 2); }
 /* --- 06 comparison: "After" appears on the right as the next page --- */
 .comparison-split {
   position: absolute; inset: 0;
@@ -360,15 +357,15 @@
 .comparison-side.is-after { background: var(--accent-fill); color: var(--on-accent); }
 .comparison-title { position: absolute; margin: 0; }
 .comparison-body { display: grid; gap: 1.8cqh; align-content: center; }
-/* A number in half a slide is the same .type-metric, only more compact. */
-.comparison-value { --metric-size: 5.8cqw; margin: 0; }
+/* Give the compared values first billing on each half. */
+.comparison-value { --metric-size: 7.2cqw; margin: 0; }
 /* In half a slide the rows are more compact. */
 .comparison-points {
   --row-pad: 1.1cqh;
   --marker-size: .48cqw;
   --marker-gap: .9cqw;
   margin: 1cqh 0 0;
-  font: 400 1.8cqw/1.4 var(--font-text);
+  font: 500 2.1cqw/1.32 var(--font-text);
 }
 .is-after .comparison-label { opacity: 1; }
 
@@ -395,7 +392,29 @@
   padding-left: 2.4cqw;
   border-left: var(--rule) solid var(--line);
 }
-.scoreboard .v { color: var(--accent); }
+/* Peers share a baseline. A lead figure gets a full column and its
+   supporting values arrive independently on the right. */
+.scoreboard:has(> :nth-child(2):last-child) { grid-template-columns: repeat(2, 1fr); }
+.scoreboard:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, 1fr); }
+.scoreboard .v { color: var(--text); }
+.scoreboard .is-focus .v, .scoreboard--lead > :first-child .v { color: var(--accent); }
+.scoreboard--lead:has(> :nth-child(3):last-child) {
+  grid-template-columns: 1fr 1fr;
+  row-gap: 4cqh;
+}
+.scoreboard--lead:where(:has(> :nth-child(3):last-child)) > div:first-child { grid-row: span 2; --metric-size: 19cqw; }
+.scoreboard--lead:where(:has(> :nth-child(3):last-child)) > div:first-child > * { align-content: center; }
+.scoreboard--lead:where(:has(> :nth-child(3):last-child)) > div:first-child .k { font-size: 2.35cqw; color: var(--text); }
+.scoreboard--lead:where(:has(> :nth-child(3):last-child)) > div:not(:first-child) > * {
+  border: 0;
+  padding: 0;
+  grid-template-columns: 12cqw 1fr;
+  gap: 2cqw;
+  align-items: center;
+  --metric-size: 8cqw;
+}
+.scoreboard--lead:where(:has(> :nth-child(3):last-child)) > div:nth-child(3) > * { border-top: var(--rule) solid var(--line); padding-top: 4cqh; }
+.scoreboard--lead:where(:has(> :nth-child(3):last-child)) > div:not(:first-child) .k { font-size: 1.95cqw; }
 
 /* --- 09 code --- */
 /* A local Highlight.js colors the syntax. The monospace font appears only here. */
@@ -507,9 +526,9 @@
 .data-table { border-collapse: collapse; width: 100%; font: 500 2cqw/1.28 var(--font-text); }
 .data-table th, .data-table td { text-align: left; padding: 1.7cqh 1.2cqw; }
 .data-table th {
-  font: inherit;
-  color: var(--muted);
-  border-bottom: var(--rule-strong) solid var(--text);
+  font: 600 1.75cqw/1.3 var(--font-text);
+  color: var(--text);
+  border-bottom: var(--rule) solid var(--line-strong);
 }
 .data-table tbody tr { border-bottom: var(--rule) solid var(--line); }
 /* The table caption sits above it on the left, like chart labels.
@@ -793,7 +812,7 @@
   stroke-linejoin: round;
 }
 .line-scale { grid-area: 2 / 2; display: flex; justify-content: space-between; gap: 1cqw; }
-.line-series.is-focus { stroke: var(--accent-mark); }
+.line-series.is-focus { stroke: var(--accent-mark); stroke-width: calc(var(--rule-strong) * 1.5); }
 .line-scale > .is-focus { color: var(--accent); }
 
 /* --- series keys: the share label next to its color --- */
@@ -864,6 +883,9 @@
 /* The ring fits its half by itself. The viewBox keeps a square, and on
    a narrow layout the chart shrinks with the plot area instead of
    overflowing it. */
+.pie-chart .chart-keys > li > span { font-size: 1.85cqw; }
+.pie-chart .chart-keys > li > strong { font-size: 2.6cqw; letter-spacing: -.035em; }
+.pie-chart .chart-keys > li.is-focus > strong { font-size: 4.8cqw; }
 .pie-plot { min-width: 0; min-height: 0; }
 .pie-plot svg { display: block; width: 100%; height: 100%; rotate: -90deg; }
 .pie-track, .pie-slices > circle { fill: none; stroke-width: 13; }
@@ -1380,7 +1402,7 @@
 
 [data-reveal] .chart-track i {
   transform-origin: left;
-  animation: chart-track-grow 900ms cubic-bezier(.22, 1, .36, 1) var(--chart-delay, 0ms) both;
+  animation: chart-track-grow 720ms cubic-bezier(.22, 1, .36, 1) var(--chart-delay, 0ms) both;
 }
 [data-reveal] .chart-track i:dir(rtl) { transform-origin: right; }
 .chart-row:nth-child(2) { --chart-delay: 90ms; }
@@ -1513,15 +1535,6 @@
   animation: underline-draw 500ms cubic-bezier(.4, 0, .2, 1) 300ms both;
 }
 
-/* ============================================================
-   Showreel layer
-
-   The diagonal lanes on the cover and dividers drift while the slide is
-   open. A slide change itself has no transition: the next slide is there.
-   Nothing fades or wipes in: content is either drawn, like a line, or
-   simply there.
-   ============================================================ */
-
 /* Large headings and quotes rise line by line, each line from under its
    own mask; a statement's note and a quote's author follow as the next lines. The mask leaves room
    for descenders and the statement underline. */
@@ -1535,11 +1548,8 @@
 .word > span { display: inline-block; }
 @keyframes line-up { from { translate: 0 125%; } }
 .slide[data-reveal]:not(.s-section) .word > span {
-  animation: line-up 800ms cubic-bezier(.16, 1, .3, 1) calc(var(--line) * 140ms) both;
+  animation: line-up 620ms cubic-bezier(.16, 1, .3, 1) calc(var(--line) * 100ms) both;
 }
-
-@keyframes lanes-drift { to { transform: translateX(-100px); } }
-.slide[data-active] .lanes path { animation: lanes-drift 16s linear infinite; }
 
 /* ============================================================
    Compositions that kept coming up in talks
