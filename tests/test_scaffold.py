@@ -529,6 +529,55 @@ def test_interface_starter(output: Path, work: Path) -> None:
     print_pdf(source, work / "interface-blank.pdf", 1440, 900)
 
 
+def test_page_geometry(outputs: dict[str, Path]) -> None:
+    document = """
+        const reading = document.querySelector('#craft-content.reading');
+        if (!reading || reading.childElementCount || document.querySelectorAll('h1').length !== 1)
+            return document.title = 'geometry:invalid starter';
+        reading.innerHTML = `<section class="section">
+          <div class="section-head"><h2>Results</h2></div>
+          <div class="prose"><p>First paragraph</p><h3>Details</h3><p>Second paragraph</p></div>
+          <figure class="reading-wide"><div class="table-scroll">
+            <table class="data-table" style="min-width:60rem"><tbody><tr><td>Value</td></tr></tbody></table>
+          </div></figure>
+        </section>`;
+        const rect = selector => document.querySelector(selector).getBoundingClientRect();
+        const text = rect('.prose'), wide = rect('figure');
+        const toggle = document.querySelector('[data-theme-toggle]');
+        const before = document.documentElement.dataset.theme;
+        toggle.click();
+        const checks = {
+          toggle: before !== document.documentElement.dataset.theme,
+          alignment: ['h1','h2','p'].every(s => Math.abs(rect(s).left - text.left) < 1),
+          rhythm: rect('h3').top - rect('p').bottom > rect('h3 + p').top - rect('h3').bottom,
+          breakout: innerWidth > 1000 ? wide.width > text.width : wide.width === text.width,
+          fit: document.documentElement.scrollWidth <= innerWidth,
+        };
+    """
+    workspace = """
+        const title = document.querySelector('h1');
+        title.textContent = 'Review the latest changes to the export settings';
+        const tools = document.querySelector('.workspace-head__tools');
+        const beside = tools.offsetTop < title.offsetTop + title.offsetHeight;
+        tools.insertAdjacentHTML('afterbegin', '<button class="button">Export selected records</button>');
+        const checks = {
+          beside,
+          wrap: (tools.offsetTop >= title.offsetTop + title.offsetHeight) === (innerWidth === 320),
+          fit: document.documentElement.scrollWidth <= innerWidth,
+        };
+    """
+    for template, script in (("document", document), ("blank", workspace)):
+        source = outputs[f"interface-{template}"] / "index.html"
+        for width in (1440, 640, 320):
+            probe = script + """
+                document.title = 'geometry:' + Object.keys(checks).filter(k => !checks[k]).join(',');
+            """
+            dumped = dump_probe(source, after_stable_layout(probe), width, 900)
+            result = re.search(r"<title>geometry:([^<]*)</title>", dumped)
+            assert result and not result[1], f"{template} at {width}px: {result[1] if result else 'probe failed'}"
+
+
+
 def test_interface_bare(output: Path, work: Path) -> None:
     html = (output / "index.html").read_text(encoding="utf-8")
     assert "data-craft-shell" not in html and "data-theme-toggle" not in html, "interface-bare: the shell-free starter contains a shell"
@@ -697,7 +746,7 @@ def main() -> None:
     root.mkdir(parents=True, exist_ok=True)
     try:
         outputs = scaffold_matrix(root / "projects")
-        assert set(outputs) == {"interface-blank", "interface-bare", "slides-deck"}, "the generator creates extra templates"
+        assert set(outputs) == {"interface-blank", "interface-document", "interface-bare", "slides-deck"}, "the generator creates extra templates"
         for key, output in outputs.items():
             validate_output(key, output)
             print(f"✓ {key}")
@@ -718,6 +767,7 @@ def main() -> None:
         test_deck_keeps_no_break_space(root)
         test_dump_probe_isolated(root)
         test_interface_starter(outputs["interface-blank"], root)
+        test_page_geometry(outputs)
         test_interface_bare(outputs["interface-bare"], root)
         test_interface_catalog(root)
         test_interface_docs()

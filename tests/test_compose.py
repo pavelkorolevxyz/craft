@@ -45,7 +45,6 @@ def test_interface(root: Path) -> None:
         "--fragment", "section",
         "--set", "SECTION_ID=alpha",
         "--set", "SECTION_TITLE=<Heading>",
-        "--set", "SECTION_SUMMARY=",
         "--html", "SECTION_CONTENT=<p>Contents</p>",
         "--dry-run",
     )
@@ -61,6 +60,7 @@ def test_interface(root: Path) -> None:
     )
     html = index.read_text(encoding="utf-8")
     assert 'id="alpha"' in html and "&lt;Heading&gt;" in html and "<p>Contents</p>" in html
+    assert "<p></p>" not in html and "<p></p>" not in preview.stdout
     assert "{{" not in html
 
     command(

@@ -25,6 +25,7 @@
     "interface": {
       "templates": [
         "blank",
+        "document",
         "bare"
       ],
       "entrypoints": [
@@ -38,7 +39,7 @@
           "purpose": "Document title with a short summary",
           "placeholders": {
             "TITLE": "text",
-            "SUMMARY": "text"
+            "SUMMARY": "note"
           },
           "dependencies": []
         },
@@ -72,7 +73,7 @@
           "placeholders": {
             "SECTION_ID": "id",
             "SECTION_TITLE": "text",
-            "SECTION_SUMMARY": "text",
+            "SECTION_SUMMARY": "note",
             "SECTION_CONTENT": "html"
           },
           "dependencies": []
@@ -2149,6 +2150,7 @@
       ],
       "interface-report": [
         "SKILL.md",
+        "references/interfaces/shell.md",
         "references/identity.md",
         "references/workflow.md",
         "references/interfaces/layout.md",

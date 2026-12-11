@@ -1,50 +1,34 @@
 # Page geometry
 
-The starter is empty. Pick a mode for the task, then add only the fragments you need. One page can mix modes.
+## Start with the first decision
 
-| Mode | When to use | Geometry and base |
+Finish one sentence before choosing components. "The reader needs to ___, using ___." Put that evidence or control just below the title. A title names the subject. A lede earns its line by adding scope, a finding or a constraint. Skip it when the next block already says the same thing.
+
+| First task | Starter | Order on the page |
 |---|---|---|
-| Document | Reading a report or study top to bottom | `page-head`, sections with `.document-band`, text in `.prose`. A standalone bounded block uses `.document-block`, framed with `.document-block--framed` |
-| Data view | Comparing values, finding outliers | `workspace-head`, a full-width table or chart. Filters sit above the area they change. Metrics back up the finding and do not become a splash screen |
-| Workspace | Picking a record, editing, working with details | `workspace-head` and `split-workspace`. The main work area starts on the first screen. On a narrow screen the columns stack and share one scroll |
+| Understand a finding | `document` | Title, finding, supporting figure, interpretation and limits. See [document](components/document.md) |
+| Compare or find records | `blank` | Compact title, filters, result count and full-width table or chart. Keep comparison values on a common axis |
+| Select and inspect | `blank` | Compact title, `split-workspace` with list and related details. Selection rules in [master-detail](components/master-detail.md) |
+| Create or edit | `blank` | Title, related fields grouped by decision, validation beside inputs, actions after the last field. Size the form to its inputs |
+| Embed a fragment | `bare` | Continue the host's heading hierarchy and edges |
 
-Do not center a tool like a text document. Do not split the page in half just because there are two blocks. `split-workspace` is for a main area and its related details. On mobile, after an explicit selection, take the user to the details, but do not scroll the page on every arrow key. The selection mechanics are in [master-detail](components/master-detail.md).
+Both standalone starters already have a header. Compose into `#craft-content`. Mix modes locally. A report can contain a wide table. A tool can explain a result in a short `.prose` block.
 
-A catalog of titles and dates stays a list of rows. Do not add cards, descriptions or tags from a reference design unless asked.
+## Compose the screen
 
-Align compared values on a shared row or column. A growing feed gets the full row, not a short panel beside something else. Headings and a rule separate work areas. A heading owns the gap under it: set its `margin-bottom` instead of the next block's top margin, which a broader page rule such as `.page ul { margin: 0 }` may reset. `check_project.py` fails a heading with no gap under it. Backgrounds come from the ready theme, with no separate shade for each panel.
+1. Choose one main left edge. Full-width tools share `--gutter`. A section supplies its own inset. Nesting sections or putting a full-width filter bar inside one doubles it.
+2. Group by meaning. Use a heading and space for a subgroup, a `.section` and divider for a new question. Use `.section--tight` around dense data. A frame encloses a unit that can stand alone. Leave a group gap before the next rule.
+3. Share a row only when the reader uses both parts together. Put a short summary above a growing feed. For two comparable panels use `.equal-panels` and `.equal-panel` to align headers, bodies and totals. A catalog of titles and dates stays a list of rows.
+4. Keep an action beside the object it changes. Page tools belong in the header, filters just above results, row actions in the row. Give the result count one home. A metric strip earns space only when its values change the decision.
+5. Give each boundary one owner. Use collapsed table borders and one line per grid join. A heading owns the gap below it. A broad reset on the following list can erase its top margin. The validator checks for stuck headings.
 
-## Shell and header
+## Test the transition
 
-```html
-<main class="shell" data-craft-layout="interface">
-  <header class="page-head">
-    <div class="page-head__main">
-      <h1>Page title</h1>
-      <p class="page-head__lede">A short explanation.</p>
-    </div>
-  </header>
-  <section class="section">
-    <div class="section-head"><h2>Data</h2><p>Source and period.</p></div>
-  </section>
-</main>
-```
-
-`.shell` is full width. Use `page-head.html` for a document and `workspace-head.html` for a compact header with controls. The compact header is one bar, the title and a couple of tools on a centered row, on a phone too. A lede is optional: add `<p class="workspace-head__lede">` under the title only when the current state needs a line, and the tools then align to its last line. An eyebrow line and a separate metadata column are not part of the base header.
-
-`section.html` creates a standalone part with an `h2`. `.section--tight` trims padding for tables and logs. Use `.section--accent` only for an accent that carries meaning. A right-hand controls column needs its own local composition.
-
-## Hierarchy and borders
-
-- The main work or text starts on the first screen. The header holds the title and the controls you need, not a promo block. Add metrics only when they support the task.
-- A title's explanation sits right under it. Standalone controls and actions can go on the right, but not a detached subtitle.
-- Do not add a decorative line above the title, counters repeated in a paragraph, an icon over every section or a footer with the design system's name.
-- Put areas of similar height side by side. A growing feed takes a row, a short summary goes above or below. Keep a bounded text and its note in one bounded grid, or a wide `.split` leaves an empty strip between them.
-- A border has one owner. Use `border-collapse: collapse` for tables and a single line at each join for grids. Do not fake empty-cell borders with pseudo-elements.
-- Leave a group gap between a framed block and the next section's divider. Align the block's content, not its outer border, to the text column. `.document-block--framed` does this.
-- Matching neighbor panels align their header, body and total zones with `.equal-panels` and `.equal-panel`, not with fixed heights.
-- The page scrolls by default. Use nested scroll only for an independent area, such as an editor or a long queue. Give it an accessible name, keyboard access and enough height. Add `overscroll-behavior: contain` only to a region with a bounded height. On a region with nothing to scroll, Chromium keeps the wheel and the page under it stops scrolling. On mobile, return to the page flow. Table rules are in [tables](components/tables.md).
+- Read the source order as one column. Keep labels next to values and the explanation next to its figure. Let tools wrap together before they crowd the title. Avoid fixed heights for variable text.
+- Resize through intermediate widths as well as 1440, 390 and 320 px. Try the longest real title and value, an empty result and a full list. The first useful row or paragraph should be visible without scrolling on a typical screen.
+- The page scrolls vertically. Give an independent editor or queue a bounded height, accessible name and keyboard access. Use `overscroll-behavior: contain` only there or the wheel can stall. Return to page flow on mobile. Keep sideways scrolling local to a [wide table](components/tables.md).
+- Follow one action from trigger to visible result and back by keyboard. In a stacked workspace bring details into view on explicit open. Arrow keys should keep the list in view.
 
 ## Local data
 
-Embed a small dataset in the HTML or a local script. Under `file://`, load large data with a plain `<script>`, not `fetch()` of a local JSON file. Use JavaScript for real interaction, not for static composition. Keep state in the URL or `localStorage` only when it helps repeat work.
+Embed small datasets. Under `file://` load large data with a plain local script instead of fetching JSON. Use JavaScript for interaction. Persist state in the URL or local storage only when it helps repeat work.

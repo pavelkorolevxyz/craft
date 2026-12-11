@@ -4,8 +4,8 @@ Pick page geometry in [geometry](layout.md), building blocks in the [component i
 
 ## Sizes and type
 
-- A workspace takes the full width and at least the window height. Do not cap a dashboard or tool with an outer `max-width`. A text column stays within 65 to 75 characters.
-- The type scale is fixed: meta text 12 px, body 14 px, lede 16 px, local heading 18 px, section 24 px, page title and metric 32 px. On mobile a section is 22 px and the page title 28 px. Do not use `clamp()` or viewport units for font size.
+- A workspace takes the full width and at least the window height. Do not cap a dashboard or tool with an outer `max-width`. Aim for about 65 to 75 characters per line of continuous text.
+- The type scale is fixed: meta text 12 px, interface body 14 px, lede and document prose 16 px, local heading 18 px, section 24 px, page title and metric 32 px. On mobile a section is 22 px and the page title 28 px. Do not use `clamp()` or viewport units for font size.
 - Headings use weight 600 to 700. A page has one `h1`, standalone sections get `h2`, nested blocks `h3`. The class sets the look, not the heading level.
 - The spacing scale `--space-1` to `--space-7` is 4, 8, 12, 16, 20, 24, 32 px. Font, line and icon sizes are not on it. Inside a group use 8 to 16 px, between groups 24 to 32 px. Do not repeat one `.stack` at every level.
 - A text control is at least 44 px tall, an icon button at least 40×40 px. An icon button gets an `aria-label`, a tooltip and a visible focus. Keep the text on a rare or irreversible action.
@@ -22,7 +22,7 @@ Values come from `assets/shared/tokens.css`. `assets/interfaces/theme.css` alrea
 | `--fill-quiet` | Inline code chip and disabled field |
 | `--raise`, `--raise-solid` | Ready background for a nested component, translucent and opaque |
 
-The current theme uses `--raise` behind nested fields, buttons and panels. Use `--raise-solid` where the line underneath must not show through. This is a theme-wide experiment with nesting depth. Do not cancel it with a local `background: transparent`, and do not pick a separate gray for each panel. Changes to the experiment go into the theme itself, not into a new page.
+The canvas is the default reading surface. Nested fields, buttons and panels use `--raise`. Each translucent layer increases the contrast with the canvas. Avoid redundant wrappers. Use `--raise-solid` where a line underneath would show through. Keep this logic in the theme.
 
 The mark gets the signal color, the text next to it stays neutral. The exception is `.tag`, where the border and label form one colored sign.
 

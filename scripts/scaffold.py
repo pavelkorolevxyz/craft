@@ -74,6 +74,11 @@ def scaffold_interface(target: Path, title: str, lang: str, delivery: str, templ
 
     starter = "starter-bare.html" if template == "bare" else "starter-index.html"
     html = (INTERFACES / starter).read_text(encoding="utf-8")
+    if template == "document":
+        # Share the icon sprite, localized toggle and asset links with blank.
+        html = html.replace('class="workspace-head workspace-head--compact"', 'class="page-head"')
+        html = html.replace("workspace-head__", "page-head__")
+        html = html.replace('id="craft-content"', 'id="craft-content" class="reading"')
     html = html.replace('href="../shared/favicon-interface.svg"', 'href="favicon.svg"', 1)
     html = html.replace('href="../shared/tokens.css"', 'href="tokens.css"', 1)
     html = html.replace('lang="en"', f'lang="{lang}"', 1)
@@ -130,8 +135,8 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("target", type=Path, help="New or empty target folder")
     parser.add_argument("--surface", choices=("interface", "slides"), default="interface")
-    parser.add_argument("--template", choices=("blank", "bare", "deck", "slides"),
-                        help="interface: blank with the shell (header, theme toggle) or bare with styles only")
+    parser.add_argument("--template", choices=("blank", "document", "bare", "deck", "slides"),
+                        help="interface: blank for tools, document for reading, bare for styles only")
     parser.add_argument("--title", default=None)
     parser.add_argument("--author", help="slides: talk author. The deck opens with the cover slide instead of the title card")
     parser.add_argument("--lang", default="en")
@@ -142,8 +147,8 @@ def main() -> None:
     template = args.template or ("deck" if args.surface == "slides" else "blank")
     if template == "slides":
         template = "deck"
-    if args.surface == "interface" and template not in ("blank", "bare"):
-        parser.error("the interface format supports the blank and bare templates")
+    if args.surface == "interface" and template not in ("blank", "document", "bare"):
+        parser.error("the interface format supports the blank, document and bare templates")
     if args.author and args.surface != "slides":
         parser.error("--author works only with slides")
     if args.surface == "slides" and template != "deck":

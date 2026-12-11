@@ -60,7 +60,7 @@ The agent starts at `SKILL.md`, picks the format and template, builds from fragm
 ## Create a project
 
 ```bash
-python3 scripts/scaffold.py ./output/report --surface interface --title "Report"
+python3 scripts/scaffold.py ./output/report --surface interface --template document --title "Report"
 python3 scripts/scaffold.py ./output/block --surface interface --template bare --title "Block"
 python3 scripts/scaffold.py ./output/talk --surface slides --title "Talk" --author "Pavel Korolev"
 ```
@@ -68,7 +68,7 @@ python3 scripts/scaffold.py ./output/talk --surface slides --title "Talk" --auth
 | Option | Values |
 |---|---|
 | `--surface` | `interface` (default) or `slides` |
-| `--template` | interface: `blank` (default) has a header, a theme toggle and the [shell](references/interfaces/shell.md) rules. `bare` is styles only, for a block inside another site. Slides have one template, `deck` |
+| `--template` | interface: `blank` (default) has a header, a theme toggle and the [shell](references/interfaces/shell.md) rules. `document` sets up a reading column with a title, theme toggle and room for wide figures. `bare` is styles only, for a block inside another site. Slides have one template, `deck` |
 | `--author` | slides only. The deck opens with the cover slide instead of the title card |
 | `--lang` | document language, `en` by default. For `ru` see [material in Russian](references/russian.md) |
 | `--delivery` | `local` (default) copies fonts into the project. `web` loads them from Google Fonts |
@@ -138,7 +138,7 @@ python3 scripts/qr.py https://example.com/ --link     # inline SVG QR block with
 
 ```text
 assets/shared/          color and type tokens, fonts
-assets/interfaces/      page CSS and scripts, blank and bare starters, fragments
+assets/interfaces/      page CSS and scripts, blank, document and bare starters, fragments
 assets/slides/          deck CSS and mechanics, starter, fragments
 references/             rules for the agent, one file per topic
 catalog/                interface and slide catalogs, published to Pages

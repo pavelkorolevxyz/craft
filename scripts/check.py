@@ -562,7 +562,7 @@ def check_interface_documentation() -> None:
 
     pages = (directory / "pages.html").read_text(encoding="utf-8")
     recipe_ids = re.findall(r'data-recipe-doc="([a-z-]+)"', pages)
-    assert recipe_ids == ["filtered-table", "master-detail", "validated-form"], "recipes on pages.html are not in the expected order"
+    assert recipe_ids == ["filtered-table", "master-detail", "validated-form", "report"], "recipes on pages.html are not in the expected order"
     assert len(recipe_ids) == pages.count("data-preview-code"), "a recipe on pages.html has no live example and code"
     getting_started = (directory / "getting-started.html").read_text(encoding="utf-8")
     assert re.findall(r'data-recipe-doc="([a-z-]+)"', getting_started) == ["first-page"], "getting-started.html does not contain the first build"

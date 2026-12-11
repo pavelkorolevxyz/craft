@@ -85,6 +85,7 @@
   --space-7: 32px;
   --gutter: var(--space-5);
   --section-y: var(--space-7);
+  --reading-width: 42rem;
   --document-width: calc(72ch + 30rem + var(--space-7));
   --ease-out: cubic-bezier(.16, 1, .3, 1);
 }
@@ -136,8 +137,7 @@ img, svg { display: block; max-width: 100%; }
 
 .page-head {
   position: relative;
-  overflow: hidden;
-  padding: var(--space-7) var(--gutter);
+  padding: var(--section-y) var(--gutter);
 }
 h1, h2, h3 { margin: 0; color: var(--text); font-family: var(--font-display); letter-spacing: -.03em; }
 h1 { max-width: 24ch; font-size: var(--type-page); font-weight: 650; line-height: 1.06; text-wrap: balance; }
@@ -159,7 +159,18 @@ h1 { max-width: 24ch; font-size: var(--type-page); font-weight: 650; line-height
 /* The lede is optional. A compact head without it is a single bar: title
    and tools on one centered row with tight padding, on a phone too. With a
    lede the tools align to its last line. */
-.workspace-head--compact { padding-block: var(--space-3); align-items: center; }
+/* Wrap the action group as a unit before it can squeeze the title.
+   A single theme switch still fits next to a title at 320px. */
+.workspace-head--compact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-4);
+  padding-block: var(--space-3);
+  align-items: center;
+}
+.workspace-head--compact .workspace-head__main { flex: 1 1 13rem; min-width: 0; }
+.workspace-head--compact .workspace-head__tools { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.workspace-head--compact .workspace-head__tools > * { max-width: 100%; overflow-wrap: anywhere; }
 .workspace-head--compact:has(.workspace-head__lede) { padding-block: var(--space-5); align-items: end; }
 .workspace-head h1 { font-size: var(--type-section); }
 .workspace-head__lede { max-width: 64ch; color: var(--muted); }
@@ -281,7 +292,7 @@ h3 { font-size: var(--type-local); line-height: 1.25; }
 .data-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .data-table th, .data-table td { padding: var(--space-3); text-align: left; border-bottom: 1px solid var(--line); }
 .data-table th { background: var(--raise); color: var(--muted); font-size: var(--type-service); font-weight: 500; }
-.data-table td:last-child, .data-table th:last-child { text-align: right; }
+.data-table:where(:not(.data-table--text)) :is(td, th):last-child { text-align: right; }
 .data-table td[colspan] { text-align: left; }
 /* Numeric column anywhere in a table. Digits line up under each other, and
    a value with a unit does not wrap. Put the class on the th and on every td
@@ -360,10 +371,20 @@ h3 { font-size: var(--type-local); line-height: 1.25; }
    two different tokens. */
 :is(p, li, dd, td, th, figcaption:not(.code-block__head), summary, .notice__title) code { white-space: nowrap; padding: .1em .3em; color: var(--craft-code-text); background: var(--fill-quiet); font-family: var(--font-mono); font-size: max(.9em, var(--type-service)); }
 
-.prose { max-width: 72ch; }
-.prose h2 { max-width: 18ch; margin-top: 1.5em; }
-.prose h3 { margin-top: 2em; }
-.prose p, .prose ul, .prose ol { margin-block: 1.2em; }
+/* Reading rhythm belongs to direct children. A notice, form or listing
+   inside the text retains its own spacing. */
+.prose { max-width: 72ch; min-width: 0; }
+.prose > * { margin-block: 0; }
+.prose > * + * { margin-block-start: var(--space-4); }
+.prose > * + :is(h2, h3) { margin-block-start: var(--space-7); }
+.prose > :is(h2, h3):not(:last-child) { margin-block-end: var(--space-2); }
+.prose > :is(h2, h3) + * { margin-block-start: 0; }
+.prose > :is(ul, ol) { padding-inline-start: var(--space-6); }
+.prose > :is(ul, ol) > li + li { margin-block-start: var(--space-2); }
+.prose > p, .prose li { text-wrap: pretty; }
+.prose > blockquote { margin-inline: 0; padding-inline-start: var(--space-4); border-inline-start: 2px solid var(--line-strong); }
+.prose > blockquote > :first-child { margin-top: 0; }
+.prose > blockquote > :last-child { margin-bottom: 0; }
 .prose pre { padding: var(--space-5); overflow: auto; color: var(--craft-code-text); background: var(--raise); border: 1px solid var(--line); }
 
 input, select, textarea { width: 100%; min-height: 2.75rem; padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: 0; color: var(--text); background: var(--raise); transition: border-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out); }
@@ -751,7 +772,30 @@ a.tag--accent:hover { --status: var(--accent-fill); text-decoration: underline; 
 
 /* The utility comes after the components so their padding shorthands do
    not reset the computed symmetric document padding. */
-.document-band { padding-inline: max(var(--gutter), calc(50% - 36ch - 15rem - 16px)); }
+.document-band { padding-inline: max(var(--gutter), (100% - var(--document-width)) / 2); }
+
+/* Document starter. The title and prose share a measure. A wide exhibit
+   can use the band around it without widening the surrounding paragraphs. */
+.page-head:has(.page-head__tools) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-4);
+  align-items: start;
+  padding-inline: max(var(--gutter), (100% - var(--reading-width)) / 2);
+  border-bottom: 1px solid var(--line);
+}
+.page-head:has(.page-head__tools) h1 { max-width: none; line-height: 1.15; }
+.reading > .section { padding-inline: max(var(--gutter), (100% - var(--document-width)) / 2); }
+.reading > .section > * { max-width: var(--reading-width); margin-inline: auto; }
+.reading > .section > .reading-wide { max-width: none; }
+.reading > .section > .section-head h2 { max-width: none; text-wrap: balance; }
+.reading > .section > :is(.prose, p, ul, ol) { font-size: var(--type-lede); line-height: 1.65; }
+.reading > .section > :where(p, ul, ol, figure) { margin-block: 0; }
+.reading > .section > * + * { margin-block-start: var(--space-6); }
+.reading > .section > .section-head { margin-block-end: var(--space-4); }
+.reading > .section > .section-head + * { margin-block-start: 0; }
+.reading-wide > figcaption { margin-top: var(--space-2); color: var(--muted); font-size: var(--type-body); }
+
 .footer { display: flex; justify-content: space-between; gap: var(--space-4); padding: var(--space-4) var(--gutter); background: var(--raise); color: var(--muted); font-size: var(--type-service); }
 
 @media (max-width: 860px) {
@@ -759,10 +803,11 @@ a.tag--accent:hover { --status: var(--accent-fill); text-decoration: underline; 
   .scoreboard { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .scoreboard > .metric:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .workbench__primary .data-table tbody tr[aria-selected="true"] :is(td, td:last-child) { box-shadow: inset 0 -2px 0 var(--accent-mark); }
-  .split { grid-template-columns: 1fr; }
+  .split { grid-template-columns: minmax(0, 1fr); }
   .workspace-head { grid-template-columns: 1fr; align-items: start; }
   .workspace-head__tools { flex-wrap: wrap; }
-  .workbench { grid-template-columns: 1fr; }
+  .workbench { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .workbench .scroll-region { min-height: 0; max-height: none; overflow-x: auto; }
   .workbench__aside { border: 0; border-top: 1px solid var(--line); }
   .section-head p { max-width: 60ch; }
   .section-nav__links { display: flex; flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; border-inline-start: 0; border-bottom: 1px solid var(--line); }
@@ -771,8 +816,7 @@ a.tag--accent:hover { --status: var(--accent-fill); text-decoration: underline; 
   .section-nav__links::after { inset-inline-start: 0; top: auto; bottom: -1px; width: var(--nav-marker-w, 0px); height: 2px; transform: translateX(var(--nav-marker-x, 0px)); transition: transform 220ms var(--ease-out), width 220ms var(--ease-out), opacity 160ms var(--ease-out); }
   .section-nav__links:not([data-nav-marker]) a[aria-current="true"] { box-shadow: inset 0 -2px 0 var(--accent-mark); }
   .steps { grid-auto-flow: row; }
-  .workspace-head--compact:not(:has(.workspace-head__lede)) { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-  .workspace-head--compact:not(:has(.workspace-head__lede)) .workspace-head__tools { flex-wrap: nowrap; }
+  .workspace-head--compact { align-items: center; }
 }
 @media (max-width: 520px) {
   /* The mobile scale changes the tokens themselves. Component and catalog
@@ -781,20 +825,16 @@ a.tag--accent:hover { --status: var(--accent-fill); text-decoration: underline; 
   .metric__value { font-size: 28px; }
   .workspace-head { position: relative; padding: var(--space-5) var(--gutter); }
   .workspace-head h1 { font-size: var(--type-section); }
-  .workspace-head:has(.theme-switch) .workspace-head__main { padding-right: calc(44px + var(--space-4)); }
+  .workspace-head:not(.workspace-head--compact):has(.theme-switch) .workspace-head__main { padding-right: calc(44px + var(--space-4)); }
   .workspace-head__tools { width: 100%; }
   .workspace-head__tools > * { flex: 1 1 auto; }
   .workspace-head__tools > label { flex-basis: 100%; }
-  .workspace-head__tools .theme-switch { position: absolute; top: var(--space-5); right: var(--gutter); }
-  /* The single bar keeps its row: tools stay next to the title, the theme
-     toggle stays in line. Keep its tools to a couple of buttons. */
-  .workspace-head--compact:not(:has(.workspace-head__lede)) .workspace-head__main { padding-right: 0; }
-  .workspace-head--compact:not(:has(.workspace-head__lede)) .workspace-head__tools { width: auto; }
-  .workspace-head--compact:not(:has(.workspace-head__lede)) .workspace-head__tools > * { flex: none; }
-  .workspace-head--compact:not(:has(.workspace-head__lede)) .workspace-head__tools .theme-switch { position: static; }
+  .workspace-head:not(.workspace-head--compact) .workspace-head__tools .theme-switch { position: absolute; top: var(--space-5); right: var(--gutter); }
+  .workspace-head--compact .workspace-head__tools { width: auto; }
+  .workspace-head--compact .workspace-head__tools > .theme-switch { flex: none; }
   .workbench { min-height: 0; margin: 0; border-inline: 0; }
   .scroll-region { min-height: 0; overflow: visible; }
-  .workspace-head--compact:not(:has(.workspace-head__lede)) { padding-block: var(--space-3); }
+  .workspace-head--compact { padding-block: var(--space-3); }
   .scoreboard { grid-template-columns: 1fr; }
   .scoreboard--compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .scoreboard--compact .metric { padding: var(--space-3) var(--space-4); }
@@ -860,6 +900,11 @@ a.tag--accent:hover { --status: var(--accent-fill); text-decoration: underline; 
   body { background: none; }
   .shell { min-height: 0; }
   .page-head { position: static; }
+  .page-head__tools { display: none; }
+  .page-head:has(.page-head__tools) { display: block; padding-inline: max(0px, (100% - var(--reading-width)) / 2); }
+  .reading > .section { padding-inline: 0; }
+  .reading .prose { orphans: 3; widows: 3; }
+  .reading-wide > figcaption { break-before: avoid; }
   .section { break-inside: auto; }
   .metric, .scoreboard, .notice, pre, blockquote, tr { break-inside: avoid; }
   .section-head, h2, h3 { break-after: avoid; }

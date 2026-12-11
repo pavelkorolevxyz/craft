@@ -1,12 +1,14 @@
 # Page shell
 
-Only for the `blank` template. The `bare` starter skips this reference.
+For `blank` and `document`. The `bare` starter skips this reference.
 
 ## Frame and theme
 
-`<main class="shell" data-craft-shell="app">` opens with `.workspace-head--compact`: `h1` on the left, page tools on the right, the theme toggle last. Page-wide controls live in the header, sections in `.tabs--page` below it. With `data-craft-shell`, the validator requires a working toggle.
+The `blank` starter opens with `.workspace-head--compact`: `h1` on the left, page tools on the right, the theme toggle last. Add a `.workspace-head__lede` under the title only when the current state needs explanation. Page-wide controls live in the header, sections in `.tabs--page` below it. With `data-craft-shell`, the validator requires a working toggle.
 
-The page has one title, and it is the `h1`. In a tool, the bar's `h1` is that title. A document puts its `h1` in `page-head` under the bar, and the bar keeps only the tools and an optional back link in an empty `.workspace-head__main`. Do not leave the bar's `h1` in place and set the real title as a large `h2`. The check fails when a lower heading is bigger than the `h1`.
+The `document` starter opens with a `.page-head`. Its `.page-head__main` holds the title. Add a short `.page-head__lede` there if it tells the reader what changed or what the report covers. The `.page-head__tools` slot holds the theme switch. The empty `#craft-content.reading` receives sections.
+
+Both starters supply the only `h1`. Edit it in place. Adding a second header with `compose.py` duplicates the title. Use the header fragments when starting from `bare`.
 
 A custom theme button: `data-theme-toggle`, `aria-pressed="false"`, classes `.button--stable .button--icon .theme-switch` and SVG labels `.button__label--rest`, `.button__label--pressed`. `theme.js` sets its name and tooltip.
 

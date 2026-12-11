@@ -23,7 +23,7 @@ By content:
 
 ## Interface
 
-Pick the template without asking. A new standalone page: `blank` with the [shell](references/interfaces/shell.md). Embedding in another site, a fragment, or no header: `bare`, styles only.
+Pick the [shell](references/interfaces/shell.md) by task. Use `--template document` for reading, `blank` for data and tools, `bare` for embeds or no header.
 
 Read the [page layout](references/interfaces/layout.md), the [visual language](references/interfaces/design-language.md) and the [component index](references/interfaces/components.md). The index maps the material's content to separate component references. Open only the ones you need.
 
