@@ -1,6 +1,6 @@
 {
   "name": "Craft",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "language": "en",
   "browser": {
     "viewports": [[1440, 900], [390, 844], [320, 720]],

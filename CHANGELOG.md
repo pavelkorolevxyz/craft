@@ -1,12 +1,11 @@
 # Changelog
 
-## Unreleased
+## 1.2.1
 
 ### Interfaces
 
 - Use `--shell embedded` with `blank` or `document` for a content fragment that inherits the host's theme. `compose.py --list-dependencies` lists shared scripts. `preview.py` and `check_project.py` wrap the fragment in a disposable host.
 - The integration guide covers editing existing templates in place. Legacy `bare` still produces a complete page.
-
 - `scaffold.py --surface interface --template document` creates a report or guide with a title, a theme switch and a reading column. The title, text, figures and tables share the same edges. Wide tables scroll within the column.
 - Documents use a larger type scale that adjusts to the screen and print. Use `em` in the title to highlight a key phrase and `.reading--steps` to number sections in a sequence.
 - Report tables keep their headers on the page background with a thin rule below. Use `.data-table--text` to align a final column of descriptions to the left and `.cell-bar` to compare values within a column.
