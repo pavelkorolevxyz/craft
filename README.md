@@ -11,7 +11,7 @@
   </picture>
 </a>
 
-Craft is an agent skill and a design system for standalone HTML. It covers two formats: pages (reports, dashboards, documents, small tools) and 16:9 slide decks. A project is a folder with `index.html`, CSS, scripts and fonts. It opens over `file://` with no server, no build step and no network.
+Craft is an agent skill and a design system for standalone and embedded HTML. It covers two formats: pages (reports, dashboards, documents, small tools) and 16:9 slide decks. A standalone project is a folder with `index.html`, CSS, scripts and fonts. It opens over `file://` with no server, no build step and no network.
 
 The repo holds the tokens, CSS, markup fragments, starters, the rules the agent reads and the scripts that create, check and release a project.
 
@@ -61,23 +61,37 @@ The agent starts at `SKILL.md`, picks the format and template, builds from fragm
 
 ```bash
 python3 scripts/scaffold.py ./output/report --surface interface --template document --title "Report"
-python3 scripts/scaffold.py ./output/block --surface interface --template bare --title "Block"
+python3 scripts/scaffold.py ./output/block --template document --shell embedded
 python3 scripts/scaffold.py ./output/talk --surface slides --title "Talk" --author "Pavel Korolev"
 ```
 
 | Option | Values |
 |---|---|
 | `--surface` | `interface` (default) or `slides` |
-| `--template` | interface: `blank` (default) has a header, a theme toggle and the [shell](references/interfaces/shell.md) rules. `document` sets up a reading column with a display title, theme toggle and aligned figures. `bare` is styles only, for a block inside another site. Slides have one template, `deck` |
+| `--template` | interface: `blank` (default) has a header, a theme toggle and the [shell](references/interfaces/shell.md) rules. `document` sets up a reading column with a display title, theme toggle and aligned figures. Legacy `bare` keeps the page title and theme loader without controls. Slides have one template, `deck` |
+| `--shell` | `standalone` (default) or `embedded` for a portable interface fragment. Use `--name` for a unique root name and omit `--title` when the host supplies the heading. |
 | `--author` | slides only. The deck opens with the cover slide instead of the title card |
 | `--lang` | document language, `en` by default. For `ru` see [material in Russian](references/russian.md) |
 | `--delivery` | `local` (default) copies fonts into the project. `web` loads them from Google Fonts |
 
 The target folder must be new or empty.
 
+## Integrate with a host
+
+If a template already exists, edit its content slot in place. For a portable block, compose into the embedded project above. The host loads common styles and scripts once. See [integration](references/interfaces/integration.md).
+
+```bash
+python3 scripts/compose.py ./output/block --fragment section \
+  --set SECTION_ID=report-results --set SECTION_TITLE="Results" \
+  --html 'SECTION_CONTENT=<div class="prose"><p>Results go here.</p></div>'
+python3 scripts/compose.py ./output/block --list-dependencies
+python3 scripts/preview.py ./output/block --width 360
+python3 scripts/check_project.py ./output/block --full
+```
+
 ## Add fragments
 
-`compose.py` inserts a registered fragment into `index.html`. It escapes `--set` values, checks placeholder types and `id` collisions, and copies the scripts the fragment needs. `--html` and `--html-file` pass trusted markup unescaped.
+`compose.py` inserts a registered fragment into `index.html` or `content.html`. It escapes `--set` values, checks placeholder types and `id` collisions, and copies required scripts for standalone projects. `--html` and `--html-file` pass trusted markup unescaped.
 
 ```bash
 python3 scripts/compose.py ./output/report --list-fragments

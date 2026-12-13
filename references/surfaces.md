@@ -4,6 +4,7 @@ Pick the request's format before loading detailed references.
 
 | Request | `--surface` value | What to read | Project setup |
 |---|---|---|---|
+| embedded content, existing page template | `interface` | [integration](interfaces/integration.md) | `--shell embedded` or edit the host slot |
 | dashboard, report, local tool, data page | `interface` | `interfaces/design-language.md`, then the patterns or components you need | `--surface interface` |
 | talk, deck, conference slides, presentation | `slides` | `slides/selection.md`, then `slides/design-language.md` and `slides/authoring.md` | `--surface slides` |
 | poster, long read, social image, resume or unknown format | new or one-off format | `extending.md` | add a generator once the conditions are known |

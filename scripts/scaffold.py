@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Creates a standalone Craft project from the starter of the chosen format."""
+"""Creates a Craft project from the starter of the chosen format."""
 
 from __future__ import annotations
 
@@ -64,6 +64,16 @@ def apply_delivery(html: str, delivery: str, tokens_link: str) -> str:
     indent = html.split(tokens_link, 1)[0].rsplit("\n", 1)[1]
     links = WEB_FONT_LINKS.replace("\n", "\n" + indent)
     return html.replace(tokens_link, links + "\n" + indent + tokens_link, 1)
+
+
+def scaffold_embedded(target: Path, template: str, name: str, title: str | None, lang: str | None) -> None:
+    tag = "article" if template == "document" else "div"
+    layout = ' class="reading"' if template == "document" else ""
+    language = f' lang="{lang}"' if lang else ""
+    heading = f"  <h1>{escaped_title(title)}</h1>\n" if title else ""
+    content = f'<{tag} data-craft-content="{name}"{layout}{language}>\n{heading}</{tag}>\n'
+    (target / "content.html").write_text(content, encoding="utf-8")
+    (target / "assets").mkdir()
 
 
 def scaffold_interface(target: Path, title: str, lang: str, delivery: str, template: str) -> None:
@@ -136,10 +146,13 @@ def main() -> None:
     parser.add_argument("target", type=Path, help="New or empty target folder")
     parser.add_argument("--surface", choices=("interface", "slides"), default="interface")
     parser.add_argument("--template", choices=("blank", "document", "bare", "deck", "slides"),
-                        help="interface: blank for tools, document for reading, bare for styles only")
+                        help="interface: blank for tools, document for reading, bare for a legacy page without controls")
+    parser.add_argument("--shell", choices=("standalone", "embedded"), default="standalone",
+                        help="embedded writes only content.html and an assets directory")
+    parser.add_argument("--name", help="unique embedded root name (defaults to the folder name)")
     parser.add_argument("--title", default=None)
     parser.add_argument("--author", help="slides: talk author. The deck opens with the cover slide instead of the title card")
-    parser.add_argument("--lang", default="en")
+    parser.add_argument("--lang")
     parser.add_argument("--delivery", choices=("local", "web"), default="local",
                         help="local: everything in the project folder. web: fonts from a CDN for publishing online")
     args = parser.parse_args()
@@ -155,13 +168,26 @@ def main() -> None:
         parser.error("the slides format supports the deck template")
 
     title = args.title or ("New presentation" if args.surface == "slides" else "New page")
-    if not LANGUAGE_TAG.fullmatch(args.lang):
+    if args.lang is not None and not LANGUAGE_TAG.fullmatch(args.lang):
         parser.error("--lang must be a language tag, for example en or ru-RU")
     target = args.target.expanduser().resolve()
+    if args.shell == "embedded":
+        if template not in ("blank", "document") or args.delivery != "local":
+            parser.error("embedded needs an interface blank or document template, with delivery supplied by the host")
+        name = args.name if args.name is not None else target.name
+        if not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_-]*", name):
+            parser.error("use --name with letters, digits, underscores or hyphens, starting with a letter")
+    elif args.name is not None:
+        parser.error("--name is for embedded content")
     if target.exists() and any(target.iterdir()):
         raise SystemExit(f"Will not overwrite a non-empty folder: {target}")
     target.mkdir(parents=True, exist_ok=True)
 
+    if args.shell == "embedded":
+        scaffold_embedded(target, template, name, args.title, args.lang)
+        print(f"Created Craft content: {target / 'content.html'}")
+        return
+    args.lang = args.lang or "en"
     if args.surface == "slides":
         scaffold_slides(target, title, args.lang, args.delivery, args.author)
     else:

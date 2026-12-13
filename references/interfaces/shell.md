@@ -1,6 +1,6 @@
 # Page shell
 
-For `blank` and `document`. The `bare` starter skips this reference.
+For a standalone page use `blank` for tools and `document` for reading. Legacy `bare` is a full page with a title and theme loader, without controls. For fragments see [integration](integration.md).
 
 ## Frame and theme
 
@@ -8,7 +8,7 @@ The `blank` starter opens with `.workspace-head--compact`: `h1` on the left, pag
 
 The `document` starter opens with a `.page-head`. Its `.page-head__main` holds the title. Add a short `.page-head__lede` there if it tells the reader what changed or what the report covers. The `.page-head__tools` slot holds the theme switch. The empty `#craft-content.reading` receives sections.
 
-Both starters supply the only `h1`. Edit it in place. Adding a second header with `compose.py` duplicates the title. Use the header fragments when starting from `bare`.
+Both starters supply the only `h1`. Edit it in place. Adding a second header with `compose.py` duplicates the title. In `bare`, replace the existing header before adding another.
 
 A custom theme button: `data-theme-toggle`, `aria-pressed="false"`, classes `.button--stable .button--icon .theme-switch` and SVG labels `.button__label--rest`, `.button__label--pressed`. `theme.js` sets its name and tooltip.
 

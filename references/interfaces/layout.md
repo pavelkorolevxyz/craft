@@ -10,9 +10,9 @@ Finish one sentence before choosing components. "The reader needs to ___, using 
 | Compare or find records | `blank` | Compact title, filters, result count and full-width table or chart. Keep comparison values on a common axis |
 | Select and inspect | `blank` | Compact title, `split-workspace` with list and related details. Selection rules in [master-detail](components/master-detail.md) |
 | Create or edit | `blank` | Title, related fields grouped by decision, validation beside inputs, actions after the last field. Size the form to its inputs |
-| Embed a fragment | `bare` | Continue the host's heading hierarchy and edges |
+| Embed content | `--shell embedded` or edit in place | Follow the [integration rules](integration.md) and the host's heading hierarchy |
 
-Both standalone starters already have a header. Compose into `#craft-content`. Mix modes locally. In a report, let a wide table scroll inside the text column. A tool can explain a result in a short `.prose` block.
+Standalone starters already have a header. Compose into `#craft-content`. Mix modes locally. In a report, let a wide table scroll inside the text column. A tool can explain a result in a short `.prose` block.
 
 ## Compose the screen
 

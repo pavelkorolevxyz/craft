@@ -125,6 +125,56 @@ def test_interface(root: Path) -> None:
     run(sys.executable, CHECK_PROJECT, project)
 
 
+def test_embedded(root: Path) -> None:
+    project = root / "forecast"
+    generator = ROOT / "scripts/scaffold.py"
+    run(sys.executable, generator, project, "--shell", "embedded", "--template", "document")
+    source = project / "content.html"
+    assert {p.name for p in project.iterdir()} == {"content.html", "assets"}
+    assert source.read_text() == '<article data-craft-content="forecast" class="reading">\n</article>\n'
+    args = ("--fragment", "section", "--set", "SECTION_ID=forecast-week", "--set", "SECTION_TITLE=Week")
+    before = source.read_bytes()
+    command(project, *args, "--html", "SECTION_CONTENT=<p>Preview</p>", "--dry-run")
+    for invalid in ('<button data-theme-toggle>Theme</button>', '<script src="theme.js"></script>',
+                    '<main>Nested</main>', '<div id="forecast-week-title"></div>'):
+        command(project, *args, "--html", f"SECTION_CONTENT={invalid}", success=False)
+    assert source.read_bytes() == before
+    command(source, *args, "--html", 'SECTION_CONTENT=<div class="prose"><p>Daily data</p></div>')
+    command(project, "--fragment", "section-nav", "--set", "NAV_LABEL=Sections",
+            "--html", 'NAV_LINKS=<a href="#forecast-week">Week</a>')
+    for name in ("first", "second"):
+        command(project, "--fragment", "code-block", "--set", f"CODE_ID=forecast-{name}",
+                "--set", "CODE_LABEL=Example", "--set", "CODE=a < b")
+    scripts = command(project, "--list-dependencies").stdout.splitlines()
+    assert sorted(scripts) == ["assets/interfaces/" + name for name in ("code-highlight.js", "copy.js", "section-nav.js")]
+    content = source.read_text()
+    assert "<script" not in content and "<h1" not in content and "a &lt; b" in content
+    assert {p.name for p in project.iterdir()} == {"content.html", "assets"}
+    (project / "content.css").write_text('[data-craft-content="forecast"] p { text-wrap: pretty; }')
+    (project / "content.js").write_text('document.querySelector(\'[data-craft-content="forecast"]\').dataset.ready = "yes";')
+    (project / "assets/source.txt").write_text("Local data")
+    output = root / "preview"
+    run(sys.executable, ROOT / "scripts/preview.py", project, "--output", output, "--width", "360")
+    preview = (output / "index.html").read_text()
+    assert content in preview and "max-width:360px" in preview and preview.count("<h1>") == 1
+    for name in ("content.css", "content.js", "section-nav.js", "code-highlight.js", "copy.js"):
+        assert (output / name).is_file() and preview.count(f'"{name}"') == 1
+    assert (output / "assets/source.txt").read_text() == "Local data"
+    run(sys.executable, CHECK_PROJECT, project, "--full")
+    assert source.read_text() == content and not (project / "index.html").exists()
+
+    block = root / "other"
+    run(sys.executable, generator, block, "--shell", "embedded", "--name", "sample",
+        "--title", "A & B", "--lang", "en-GB")
+    assert '<div data-craft-content="sample" lang="en-GB">\n  <h1>A &amp; B</h1>' in (block / "content.html").read_text()
+    run(sys.executable, CHECK_PROJECT, block / "content.html", "--static-only")
+    for flags in (("--surface", "slides"), ("--template", "bare"), ("--delivery", "web"), ("--name", "a b")):
+        invalid = root / "invalid"
+        result = subprocess.run([sys.executable, generator, invalid, "--shell", "embedded", *flags], capture_output=True)
+        assert result.returncode != 0 and not invalid.exists()
+    print("✓ embedded output, host dependencies and isolated preview")
+
+
 def test_slides(root: Path) -> None:
     project = root / "slides"
     scaffold(project, "slides", "deck", "Composition check")
@@ -292,6 +342,7 @@ def main() -> None:
         root = Path(directory)
         test_audit_reads_classes(root)
         test_interface(root)
+        test_embedded(root)
         test_slides(root)
         test_cover(root)
         test_deck_map_parity(root)

@@ -956,6 +956,40 @@ a.tag--accent:hover { --status: var(--accent-fill); text-decoration: underline; 
   .data-table--records td:last-child { border-bottom: 0; }
   .footer { flex-direction: column; }
 }
+/* The host supplies the outer edges. These breakpoints also apply to a
+   narrow slot on a wide screen. The query container stays out of print. */
+[data-craft-content] { min-width: 0; }
+[data-craft-content].reading { width: 100%; margin-inline: 0; }
+[data-craft-content] > h1 { margin-bottom: var(--space-5); }
+[data-craft-content] > .workbench { margin: 0; }
+[data-craft-content] > * + :is(.code-block, .notice, .scoreboard, .workbench) { margin-block-start: var(--space-5); }
+@media screen {
+  [data-craft-content] { container: craft-slot / inline-size; }
+}
+@container craft-slot (max-width: 860px) {
+  .split, .workbench { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .workbench__aside { border: 0; border-top: 1px solid var(--line); }
+  .workbench .scroll-region { min-height: 0; max-height: none; overflow-x: auto; }
+  .workbench__primary .data-table tbody tr[aria-selected="true"] :is(td, td:last-child) { box-shadow: inset 0 -2px 0 var(--accent-mark); }
+  .steps { grid-auto-flow: row; }
+  .scoreboard { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .scoreboard > .metric:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .section { --type-reading: 18px; --type-chapter: 26px; --section-y: var(--space-6); }
+}
+@container craft-slot (max-width: 520px) {
+  .section { --type-reading: 17px; --type-chapter: 24px; --type-section: 22px; }
+  .reading > .section:not(.section--tight) { padding-block: var(--section-y); }
+  .reading .data-table :is(th, td) { padding: var(--space-3); }
+  .scoreboard:not(.scoreboard--compact), .form-grid { grid-template-columns: minmax(0, 1fr); }
+  [data-craft-content] .scoreboard--compact .metric__value { font-size: 20px; }
+  .footer { flex-direction: column; }
+  .data-table:not(.data-table--records) { white-space: nowrap; }
+  .pagination:has(.pagination__page[aria-label]) :is(.pagination__page:not([aria-current]):not([aria-label]), .pagination__gap) { display: none; }
+}
+[data-craft-content] > .section:not(.section--accent):first-child { padding-top: 0; }
+[data-craft-content] > .section:not(.section--accent):last-child { border-bottom: 0; padding-bottom: 0; }
+[data-craft-content] > .section:not(.section--accent) { padding-inline: 0; }
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }

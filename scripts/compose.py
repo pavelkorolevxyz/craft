@@ -11,6 +11,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
+from embedded import Content, project_file
 from lib import MANIFEST, ROOT
 
 
@@ -31,6 +32,7 @@ PLACEHOLDER_KINDS = {
 }
 PLACEHOLDER = re.compile(r"\{\{([A-Z][A-Z0-9_]*)\}\}")
 CATALOG_PAGE = "catalog/slides/index.html"
+PAGE_HEADERS = {"page-head", "workspace-head"}
 
 
 def fill_placeholders(template: str, values: dict[str, str]) -> str:
@@ -42,15 +44,16 @@ def fill_placeholders(template: str, values: dict[str, str]) -> str:
 
 
 def project_index(path: Path) -> Path:
-    target = path.expanduser().resolve()
-    index = target / "index.html" if target.is_dir() else target
+    index = project_file(path)
     if not index.is_file():
         raise ComposeError(f"index.html not found: {index}")
     return index
 
 
 def detect_surface(document: str) -> str:
-    interface = 'data-craft-layout="interface"' in document
+    interface = 'data-craft-layout="interface"' in document or bool(
+        re.search(r"<(?:article|section|div)\b[^>]*\sdata-craft-content\s*=", document, re.I)
+    )
     slides = bool(re.search(r'class="[^"]*\bslides\b', document))
     if interface == slides:
         raise ComposeError("cannot tell the project format for sure")
@@ -257,6 +260,9 @@ def compose(index: Path, fragment_id: str, text_values: dict[str, str], html_val
     if fragment_id not in fragments:
         raise ComposeError(missing_fragment(surface_id, surface, fragment_id))
     fragment = fragments[fragment_id]
+    embedded = index.name == "content.html" and surface_id == "interface"
+    if embedded and fragment_id in PAGE_HEADERS:
+        raise ComposeError("the host supplies the header, use --title at scaffold time for a local h1")
     kinds: dict[str, str | list[str]] = fragment["placeholders"]
 
     supplied: dict[str, tuple[str, str]] = {}
@@ -307,11 +313,16 @@ def compose(index: Path, fragment_id: str, text_values: dict[str, str], html_val
     elif key:
         raise ComposeError("--key works only with slides")
 
-    dependencies = dict.fromkeys([*fragment["dependencies"], *component_dependencies(surface, rendered)])
-    document = ensure_dependencies(document, index.parent, list(dependencies), copy_files=not dry_run)
-    _, close = container_bounds(document, surface["fragmentTarget"])
+    if embedded:
+        close = Content(document).close_offset
+    else:
+        dependencies = dict.fromkeys([*fragment["dependencies"], *component_dependencies(surface, rendered)])
+        document = ensure_dependencies(document, index.parent, list(dependencies), copy_files=not dry_run)
+        _, close = container_bounds(document, surface["fragmentTarget"])
     separator = "" if document[:close].endswith("\n") else "\n"
     result = document[:close] + separator + rendered.rstrip() + "\n" + document[close:]
+    if embedded:
+        Content(result)
     if not dry_run:
         atomic_write(index, result)
     return rendered
@@ -319,9 +330,10 @@ def compose(index: Path, fragment_id: str, text_values: dict[str, str], html_val
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("project", type=Path, help="Project folder or index.html")
+    parser.add_argument("project", type=Path, help="Project folder, index.html or content.html")
     selection = parser.add_mutually_exclusive_group(required=True)
     selection.add_argument("--fragment", help="Fragment id")
+    selection.add_argument("--list-dependencies", action="store_true", help="Shared scripts the host should load once")
     selection.add_argument("--list-fragments", action="store_true", help="List the fragments available for the format")
     parser.add_argument("--set", dest="sets", action="append", default=[], metavar="NAME=VALUE", help="Text, id, number or name")
     parser.add_argument("--html", action="append", default=[], metavar="NAME=MARKUP", help="Explicitly trusted HTML markup")
@@ -337,8 +349,17 @@ def main() -> None:
         index = project_index(args.project)
         document = index.read_text(encoding="utf-8")
         surface = MANIFEST["surfaces"][detect_surface(document)]
+        if args.list_dependencies:
+            if index.name != "content.html":
+                raise ComposeError("--list-dependencies needs embedded content")
+            Content(document)
+            for path in dict.fromkeys(component_dependencies(surface, document)):
+                print(path)
+            return
         if args.list_fragments:
             for item in surface["fragments"]:
+                if index.name == "content.html" and item["id"] in PAGE_HEADERS:
+                    continue
                 print(f"{item['id']}: {item['purpose']}")
             return
         if args.list_placeholders:
@@ -356,7 +377,7 @@ def main() -> None:
             args.dry_run,
             args.key,
         )
-    except (ComposeError, OSError) as error:
+    except (ValueError, OSError) as error:
         parser.error(str(error))
     if args.dry_run:
         print(rendered, end="" if rendered.endswith("\n") else "\n")

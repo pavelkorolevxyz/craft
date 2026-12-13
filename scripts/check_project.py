@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks a standalone interface or slide deck built with Craft."""
+"""Checks a standalone page, embedded interface or slide deck built with Craft."""
 
 from __future__ import annotations
 
@@ -8,10 +8,13 @@ import html
 import json
 import re
 import subprocess
+import tempfile
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+from embedded import project_file
+from preview import build_preview
 from lib import MANIFEST, ROOT, VIEWPORTS, node, run
 
 PLACEHOLDER = re.compile(r"\{\{[A-Z][A-Z0-9_]*\}\}")
@@ -141,8 +144,7 @@ class ProjectParser(HTMLParser):
 
 
 def project_index(path: Path) -> Path:
-    target = path.expanduser().resolve()
-    index = target / "index.html" if target.is_dir() else target
+    index = project_file(path)
     assert index.is_file(), f"index.html not found: {index}"
     return index
 
@@ -510,7 +512,7 @@ def format_issue(item: dict) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("project", type=Path, help="Project folder or path to index.html")
+    parser.add_argument("project", type=Path, help="Project folder, index.html or content.html")
     level = parser.add_mutually_exclusive_group()
     level.add_argument("--static-only", action="store_true", help="Contracts only: sources and resources, no browser")
     level.add_argument("--full", action="store_true", help="Everything: also PDF; for a deck also motion, video, panel, light theme and deep links")
@@ -529,6 +531,18 @@ def main() -> None:
 def run_checks(args: argparse.Namespace) -> None:
     index = project_index(args.project)
     assert not (args.only and args.static_only), "--only walks deck pages in Chromium; it does nothing with --static-only"
+    if index.name == "content.html":
+        assert not args.only, "--only works on a deck only"
+        with tempfile.TemporaryDirectory(prefix="craft-check-") as folder:
+            try:
+                preview = build_preview(index, Path(folder))
+            except (OSError, ValueError) as error:
+                raise AssertionError(str(error)) from error
+            check_static(preview)
+            if not args.static_only:
+                check_browser(preview, "interface", full=args.full)
+        print(f"✓ embedded content checked in a temporary host: {index}")
+        return
     surface = check_static(index, args.resource_root)
     assert not args.only or surface == "slides", "--only works on a deck only"
     print(f"✓ static contracts: {surface}")

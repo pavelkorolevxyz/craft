@@ -2,7 +2,7 @@
 
 ## Reading column
 
-Start with `scaffold.py <folder> --surface interface --template document --title "…"`. The title and theme switch share one header. Add a `section` fragment for each question inside the existing `.reading` container. Omit `SECTION_SUMMARY` when the first paragraph answers the heading.
+For embedded documents follow [integration](../integration.md). For a standalone document start with `scaffold.py <folder> --surface interface --template document --title "…"`. The title and theme switch share one header. Add a `section` fragment for each question inside the existing `.reading` container. Omit `SECTION_SUMMARY` when the first paragraph answers the heading.
 
 ```html
 <section class="section">

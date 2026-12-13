@@ -1,11 +1,11 @@
 ---
 name: craft
-description: "Use Craft for standalone HTML pages and slide decks."
+description: "Craft HTML pages, embedded content and slide decks."
 ---
 
 # Craft
 
-1. Pick the format. A talk or presentation uses `slides`. A page to read or operate uses `interface`. If the format is unclear, read the [format map](references/surfaces.md).
+1. Pick the format. Use `slides` for talks and `interface` for pages or blocks. See the [format map](references/surfaces.md).
 2. Read the shared [identity rules](references/identity.md) and the [build and check workflow](references/workflow.md). If the material is in Russian, also read [material in Russian](references/russian.md).
 3. Follow only the chosen branch below. Open a reference from the "by content" list only if the material has that content. Do not read the catalog or references ahead of time.
 
@@ -23,9 +23,9 @@ By content:
 
 ## Interface
 
-Pick the [shell](references/interfaces/shell.md) by task. Use `--template document` for reading, `blank` for data and tools, `bare` for embeds or no header.
+Choose integration first. For a host template or a portable fragment read [integration](references/interfaces/integration.md). For a standalone page read [shell](references/interfaces/shell.md).
 
-Read the [page layout](references/interfaces/layout.md), the [visual language](references/interfaces/design-language.md) and the [component index](references/interfaces/components.md). The index maps the material's content to separate component references. Open only the ones you need.
+Read the [page layout](references/interfaces/layout.md), the [visual language](references/interfaces/design-language.md) and the [component index](references/interfaces/components.md). Follow only relevant component links.
 
 If the material will be printed or saved as PDF, read [print](references/interfaces/print.md).
 

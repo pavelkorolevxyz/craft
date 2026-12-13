@@ -6,7 +6,7 @@
 (() => {
   "use strict";
 
-  let opener = null;
+  const openers = new WeakMap();
 
   document.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
@@ -14,9 +14,10 @@
 
     const open = target.closest("[data-dialog-open]");
     if (open) {
-      const dialog = document.querySelector(open.dataset.dialogOpen || "");
+      const root = open.closest("[data-craft-content]") || document;
+      const dialog = root.querySelector(open.dataset.dialogOpen || "");
       if (dialog instanceof HTMLDialogElement) {
-        opener = open;
+        openers.set(dialog, open);
         dialog.showModal();
       }
       return;
@@ -30,7 +31,8 @@
 
   document.addEventListener("close", (event) => {
     if (!(event.target instanceof HTMLDialogElement)) return;
-    if (opener && opener.isConnected) opener.focus();
-    opener = null;
+    const opener = openers.get(event.target);
+    if (opener?.isConnected) opener.focus();
+    openers.delete(event.target);
   }, true);
 })();

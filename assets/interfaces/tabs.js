@@ -12,11 +12,13 @@
   }
 
   function select(list, tab) {
+    const root = list.closest("[data-craft-content]") || document;
     for (const item of tabsOf(list)) {
       const current = item === tab;
       item.setAttribute("aria-selected", String(current));
       item.tabIndex = current ? 0 : -1;
-      const panel = document.getElementById(item.getAttribute("aria-controls") || "");
+      const id = item.getAttribute("aria-controls");
+      const panel = id && root.querySelector("#" + CSS.escape(id));
       if (panel) {
         panel.hidden = !current;
         // On paper the panels print one after another without the tab bar, and CSS prints the label.

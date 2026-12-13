@@ -1,8 +1,10 @@
 (() => {
   const initSectionNav = (container) => {
+    const root = container.closest("[data-craft-content]") || document;
     const links = [...container.querySelectorAll('a[href^="#"]')];
     const pairs = links
-      .map((link) => ({ link, section: document.getElementById(decodeURIComponent(link.hash.slice(1))) }))
+      .filter((link) => link.hash.length > 1)
+      .map((link) => ({ link, section: root.querySelector("#" + CSS.escape(decodeURIComponent(link.hash.slice(1)))) }))
       .filter((pair) => pair.section);
     if (!pairs.length) return;
 

@@ -27,7 +27,7 @@ FORBIDDEN_PARTS = {"tests", "docs", "examples", "output", "artifacts"}
 RUNTIME_SCRIPTS = {
     "lib.py", "craft.json", "scaffold.py", "compose.py", "check_project.py", "page_probe.js",
     "page_check.mjs", "cdp.mjs", "deck_probe.mjs", "contrast.mjs", "qr.py", "deck_map.py",
-    "release.py", "bundle.py",
+    "release.py", "bundle.py", "embedded.py", "preview.py",
 }
 INTERFACE_DOCS = {"index.html", "sheet.html", "getting-started.html", "foundations.html", "atoms.html", "molecules.html", "organisms.html", "templates.html", "pages.html", "report.html"}
 

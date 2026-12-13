@@ -2166,6 +2166,7 @@
       ],
       "interface-embed": [
         "SKILL.md",
+        "references/interfaces/integration.md",
         "references/identity.md",
         "references/workflow.md",
         "references/interfaces/layout.md",

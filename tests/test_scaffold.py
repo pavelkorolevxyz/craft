@@ -529,6 +529,41 @@ def test_interface_starter(output: Path, work: Path) -> None:
     print_pdf(source, work / "interface-blank.pdf", 1440, 900)
 
 
+def test_embedded_slots(work: Path) -> None:
+    """Two slots share a runtime. Only the narrow one stacks its columns."""
+    from preview import build_preview
+
+    source = work / "slots/content.html"
+    source.parent.mkdir()
+    markup = """<div data-craft-content="alpha">
+      <div class="split"><div>List</div><div>Details</div></div>
+      <div class="tabs" data-tabs>
+        <div role="tablist">
+          <button role="tab" aria-controls="alpha-first" aria-selected="true">First</button>
+          <button role="tab" aria-controls="alpha-second">Second</button>
+        </div>
+        <div role="tabpanel" id="alpha-first">First panel</div>
+        <div role="tabpanel" id="alpha-second" hidden>Second panel</div>
+      </div>
+    </div>"""
+    source.write_text(markup)
+    index = build_preview(source, work / "slot-preview", 340)
+    index.write_text(index.read_text().replace("</main>", markup.replace("alpha", "beta") + "</main>"))
+    script = """
+      const [a, b] = document.querySelectorAll('[data-craft-content]');
+      const stacked = root => root.querySelector('.split').lastChild.offsetTop >
+                              root.querySelector('.split').firstChild.offsetTop;
+      const second = a.querySelectorAll('button')[1];
+      second.click();
+      const isolated = !a.querySelector('#alpha-second').hidden && b.querySelector('#beta-second').hidden;
+      second.setAttribute('aria-controls', 'beta-second');
+      second.click();
+      document.title = 'slots:' + [stacked(a), !stacked(b), isolated, b.querySelector('#beta-second').hidden].join(',');
+    """
+    result = dump_probe(index, after_stable_layout(script), 1440, 900)
+    assert "<title>slots:true,true,true,true</title>" in result, "slot width or tab target escaped its root"
+
+
 def test_page_geometry(outputs: dict[str, Path]) -> None:
     document = """
         const reading = document.querySelector('#craft-content.reading');
@@ -769,6 +804,7 @@ def main() -> None:
         test_dump_probe_isolated(root)
         test_interface_starter(outputs["interface-blank"], root)
         test_page_geometry(outputs)
+        test_embedded_slots(root)
         test_interface_bare(outputs["interface-bare"], root)
         test_interface_catalog(root)
         test_interface_docs()

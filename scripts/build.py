@@ -32,6 +32,8 @@ RUNTIME_SCRIPTS = (
     "scripts/craft.json",
     "scripts/scaffold.py",
     "scripts/compose.py",
+    "scripts/embedded.py",
+    "scripts/preview.py",
     "scripts/check_project.py",
     "scripts/page_probe.js",
     "scripts/page_check.mjs",

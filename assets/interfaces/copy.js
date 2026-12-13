@@ -41,7 +41,8 @@
   document.addEventListener("click", async (event) => {
     const target = event.target instanceof Element ? event.target.closest("[data-copy]") : null;
     if (!target) return;
-    const source = document.querySelector(target.dataset.copy || "");
+    const root = target.closest("[data-craft-content]") || document;
+    const source = root.querySelector(target.dataset.copy || "");
     if (!source) return;
     const done = await copy(source.textContent || "");
     if (!done) return;
