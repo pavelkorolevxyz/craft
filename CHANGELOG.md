@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Interfaces
+
+- `scaffold.py --surface interface --template document` creates a report or guide with a title, a theme switch and a reading column. The title, text, figures and tables share the same edges. Wide tables scroll within the column.
+- Documents use a larger type scale that adjusts to the screen and print. Use `em` in the title to highlight a key phrase and `.reading--steps` to number sections in a sequence.
+- Report tables keep their headers on the page background with a thin rule below. Use `.data-table--text` to align a final column of descriptions to the left and `.cell-bar` to compare values within a column.
+- Compact workspace headers wrap actions together when the title needs more room. Page tabs share the header background, and compact metric strips use larger values on wide screens.
+
+### Skill and checks
+
+- The layout guide starts with the reader's task and covers reports, data views, workspaces, forms and embeds. The [sample report](catalog/interfaces/report.html) shows how the pieces fit together.
+- `compose.py` accepts an omitted or empty `SUMMARY` in `page-head` and `SECTION_SUMMARY` in `section`. Both cases leave out the paragraph.
+- Browser tests check column alignment, table scrolling and header wrapping at 1440, 640 and 320 px. Visual tests now cover the report on desktop and mobile.
+
 ## 1.2.0
 
 ### Skill
